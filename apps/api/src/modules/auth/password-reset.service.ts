@@ -79,7 +79,7 @@ export class PasswordResetService {
 
   /** Consomme le lien : mot de passe remplacé, toutes les sessions révoquées. */
   async consume(token: string, newPassword: string): Promise<void> {
-    if (this.passwords.isCompromised(newPassword)) {
+    if (await this.passwords.isCompromised(newPassword)) {
       throw new BadRequestException({
         code: 'WEAK_PASSWORD',
         message: 'Ce mot de passe figure parmi les mots de passe compromis'

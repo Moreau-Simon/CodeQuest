@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, UnauthorizedException } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 import { CurrentUser, Public } from '../rbac/rbac.constants';
@@ -34,6 +34,11 @@ export class LeaderboardQueryDto {
   @Min(1)
   @Max(100)
   limit?: number;
+
+  /** `friends` : restreint le classement à l'appelant et à ses amis. */
+  @IsOptional()
+  @IsIn(['friends'])
+  filter?: 'friends';
 }
 
 export class TeamLeaderboardQueryDto {
@@ -84,6 +89,12 @@ export class LeaderboardController {
     @Query() query: LeaderboardQueryDto,
     @CurrentUser() user?: AuthenticatedUser
   ): Promise<LeaderboardResult> {
+    if (query.filter === 'friends' && !user) {
+      throw new UnauthorizedException({
+        code: 'AUTHENTICATION_REQUIRED',
+        message: 'Connectez-vous pour filtrer le classement sur vos amis'
+      });
+    }
     return this.leaderboards.query({
       scope: query.scope ?? 'global',
       scopeId: query.scopeId,
@@ -91,7 +102,8 @@ export class LeaderboardController {
       cursor: query.cursor,
       limit: query.limit,
       subjectType: 'player',
-      viewerId: user?.id
+      viewerId: user?.id,
+      friendsOf: query.filter === 'friends' ? user?.id : undefined
     });
   }
 

@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import type { NextFunction, Request, Response } from 'express';
 import pinoHttp from 'pino-http';
+import { createOriginCheck } from './common/middleware/origin-check.middleware';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware';
 import { buildSecurityHeaders } from './common/security/headers';
 import { logger } from './common/logging/logger';
@@ -50,6 +51,7 @@ export function configureApp(app: NestExpressApplication): void {
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS']
   });
+  app.use(createOriginCheck([env.WEB_ORIGIN, env.PUBLIC_APP_URL]));
   app.useBodyParser('json', { limit: '512kb' });
   app.useGlobalPipes(
     new ValidationPipe({

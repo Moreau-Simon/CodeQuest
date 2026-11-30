@@ -150,6 +150,58 @@ describe('page de défi (T088)', () => {
   });
 });
 
+describe('soumission d’événement (audit 2026-11-29)', () => {
+  it('transmet eventId depuis l’URL et prévient que l’essai est unique', async () => {
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/v1/challenges/challenge-1') return Promise.resolve(jsonResponse(challenge));
+      if (url === '/api/v1/challenges/challenge-1/submissions' && init?.method === 'POST') {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              id: 'submission-2',
+              challengeId: 'challenge-1',
+              status: 'pending',
+              score: null,
+              testsPassed: null,
+              testsTotal: null,
+              cpuTimeMedianMs: null,
+              verdictReason: null,
+              createdAt: '2026-11-30T10:00:00.000Z'
+            },
+            202
+          )
+        );
+      }
+      return Promise.resolve(jsonResponse({ code: 'NOT_FOUND', message: 'introuvable' }, 404));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const eventId = '0199f100-0000-7000-8000-0000000000e1';
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={[`/challenges/challenge-1?eventId=${eventId}`]}>
+          <Routes>
+            <Route path="/challenges/:challengeId" element={<ChallengePage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText(/un seul essai, définitif/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Soumettre' }));
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) =>
+            url === '/api/v1/challenges/challenge-1/submissions' && init?.method === 'POST'
+        )
+      ).toBe(true)
+    );
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
+    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ eventId });
+  });
+});
+
 describe('indices progressifs (T196)', () => {
   it('n’affiche le contenu qu’après achat et envoie une clé d’idempotence', async () => {
     let firstPurchased = false;

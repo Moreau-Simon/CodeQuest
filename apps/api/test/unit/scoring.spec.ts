@@ -21,9 +21,16 @@ describe('ScoringService (T068)', () => {
     expect(service.score({ ...base, cpuTimeMedianMs: 5_000 })).toBe(100);
   });
 
-  it('proportionne la part des tests réussis', () => {
-    expect(service.score({ ...base, testsPassed: 5, cpuTimeMedianMs: 1_000 })).toBe(50);
+  it('ne valide un défi que si 100 % des tests passent (FR-029)', () => {
+    expect(service.score({ ...base, testsPassed: 5, cpuTimeMedianMs: 1_000 })).toBe(0);
+    expect(service.score({ ...base, testsPassed: 9, cpuTimeMedianMs: 200 })).toBe(0);
     expect(service.score({ ...base, testsPassed: 0, cpuTimeMedianMs: 1_000 })).toBe(0);
+  });
+
+  it('n’accorde aucun bonus de performance à une solution partielle rapide', () => {
+    const result = service.compute({ ...base, testsPassed: 1, cpuTimeMedianMs: 1 });
+    expect(result.score).toBe(0);
+    expect(result.perfRatio).toBe(0);
   });
 
   it('interpole linéairement le bonus de performance', () => {
@@ -42,14 +49,9 @@ describe('ScoringService (T068)', () => {
   });
 
   it('arrondit au centième', () => {
-    const score = service.score({
-      ...base,
-      testsPassed: 1,
-      testsTotal: 3,
-      perfMax: 0,
-      cpuTimeMedianMs: 1_000
-    });
-    expect(score).toBe(33.33);
+    // (1000 − 700) / (1000 − 100) = 0,3333… → 100 + 50 × 0,3333… = 116,666…
+    const score = service.score({ ...base, tOptMs: 100, cpuTimeMedianMs: 700 });
+    expect(score).toBe(116.67);
   });
 
   it('rejette des bornes de temps incohérentes', () => {
@@ -61,5 +63,14 @@ describe('ScoringService (T068)', () => {
     const reference = service.score({ ...base, cpuTimeMedianMs: 600 });
     const jittered = service.score({ ...base, cpuTimeMedianMs: 540 });
     expect(Math.abs(jittered - reference) / reference).toBeLessThanOrEqual(0.05);
+  });
+
+  it('ne remplace un meilleur score que pour un écart supérieur à 5 % (FR-032)', () => {
+    expect(ScoringService.isSignificantImprovement(120, null)).toBe(true);
+    expect(ScoringService.isSignificantImprovement(104.9, 100)).toBe(false);
+    expect(ScoringService.isSignificantImprovement(105, 100)).toBe(false);
+    expect(ScoringService.isSignificantImprovement(105.01, 100)).toBe(true);
+    expect(ScoringService.isSignificantImprovement(90, 100)).toBe(false);
+    expect(ScoringService.isSignificantImprovement(0, null)).toBe(false);
   });
 });

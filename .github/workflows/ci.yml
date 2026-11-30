@@ -192,6 +192,36 @@ jobs:
             --project=webkit-desktop \
             --project=edge-desktop
 
+  runner-sandbox:
+    name: Runner - tests d'évasion (Docker réel)
+    runs-on: ubuntu-latest
+    needs: node-checks
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Spéc. §8/§12 : réseau, système de fichiers, sortie du superviseur,
+      # bombe de fork, boucle infinie et mémoire, avec le vrai profil seccomp.
+      - name: Run sandbox escape tests
+        env:
+          RUNNER_DOCKER_TESTS: '1'
+          RUNNER_RUNTIME: runc
+        run: pnpm --filter @codequest/runner test
+
   docker-builds:
     name: Docker - ${{ matrix.service }}
     runs-on: ubuntu-latest
@@ -214,16 +244,70 @@ jobs:
           - service: assets
             context: services/assets
             dockerfile: services/assets/Dockerfile
+    # Sur main, les images multi-architecture sont publiées dans GHCR
+    # (spéc. §11.1, §11.3) ; sur une PR elles sont seulement construites.
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Set up QEMU (arm64)
+        uses: docker/setup-qemu-action@v3
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build ${{ matrix.service }} image
+      - name: Log in to GHCR
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/codequest-${{ matrix.service }}
+          tags: |
+            type=sha,format=short
+            type=raw,value=latest,enable=${{ env.PUBLISH == 'true' }}
+
+      - name: Build ${{ matrix.service }} image (amd64 + arm64)
         uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
-          push: false
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  deploy-staging:
+    name: Déploiement staging
+    runs-on: ubuntu-latest
+    needs: [docker-builds, integration-tests, web-e2e, runner-sandbox]
+    # Activé en renseignant la variable de dépôt STAGING_ENABLED=true et les
+    # secrets STAGING_HOST, STAGING_USER, STAGING_SSH_KEY.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.STAGING_ENABLED == 'true'
+    environment: staging
+    steps:
+      - name: Déployer les images publiées
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.STAGING_HOST }}
+          username: ${{ secrets.STAGING_USER }}
+          key: ${{ secrets.STAGING_SSH_KEY }}
+          script: |
+            cd /opt/codequest
+            git fetch --depth 1 origin main && git reset --hard origin/main
+            docker compose -f infra/docker-compose.prod.yml pull
+            docker compose -f infra/docker-compose.prod.yml up -d --remove-orphans
+            docker compose -f infra/docker-compose.prod.yml exec -T api npx prisma migrate deploy

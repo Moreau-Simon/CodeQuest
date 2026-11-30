@@ -16,6 +16,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "ts-node --transpile-only prisma/seed/index.ts",
+    "ops:grant-admin": "ts-node --transpile-only src/ops/grant-admin.ts",
     "test:e2e": "jest --config test/jest-e2e.config.cjs --runInBand --passWithNoTests"
   },
   "prisma": {

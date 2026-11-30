@@ -17,11 +17,22 @@ import { RewardsService } from '../economy/rewards.service';
 import { AUTH_AUDIT_EVENTS } from './audit.events';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
-import { LockoutService } from './lockout.service';
+import { LockoutService, lockoutSubject } from './lockout.service';
 import { PasswordResetService } from './password-reset.service';
 import { PasswordService } from './password.service';
 import type { IssuedSession } from './session.cookies';
 import { SessionService, type SessionContext } from './session.service';
+
+/**
+ * Référence non sensible d'un identifiant de connexion pour l'audit : un
+ * pseudo reste lisible, une adresse e-mail est réduite à `a***@domaine`.
+ */
+export function maskIdentifier(identifier: string): string {
+  const value = identifier.trim();
+  const at = value.indexOf('@');
+  if (at < 0) return value.slice(0, 20);
+  return `${value.slice(0, 1)}***${value.slice(at)}`.slice(0, 80);
+}
 
 /**
  * Inscription, confirmation d'e-mail et connexion (T051, T053).
@@ -47,7 +58,7 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto, context: SessionContext = {}): Promise<void> {
-    if (this.passwords.isCompromised(dto.password)) {
+    if (await this.passwords.isCompromised(dto.password)) {
       throw new BadRequestException({
         code: 'WEAK_PASSWORD',
         message: 'Ce mot de passe figure parmi les mots de passe compromis'
@@ -149,11 +160,23 @@ export class AuthService {
   }
 
   async login(dto: LoginDto, context: SessionContext = {}): Promise<IssuedSession> {
-    if (await this.lockout.isLocked(dto.identifier)) {
+    const user = await this.prisma.user.findFirst({
+      where: { OR: [{ email: dto.identifier }, { pseudonym: dto.identifier }] },
+      select: { id: true, passwordHash: true, status: true, deletedAt: true }
+    });
+    // Le verrou porte sur le compte : alterner e-mail et pseudo ne donne pas
+    // d'essais supplémentaires (FR-006).
+    const lockSubject = lockoutSubject(dto.identifier, user?.id);
+    // Spéc. §9 : jamais d'e-mail en clair dans le journal d'audit.
+    const identifierRef = maskIdentifier(dto.identifier);
+
+    if (await this.lockout.isLocked(lockSubject)) {
       await this.audit.record({
+        actorId: user?.id ?? null,
         action: AUTH_AUDIT_EVENTS.loginLocked,
         targetType: 'user',
-        metadata: { identifier: dto.identifier },
+        targetId: user?.id ?? null,
+        metadata: { identifier: identifierRef },
         ipPrefix: context.ipPrefix ?? null
       });
       throw new HttpException(
@@ -165,23 +188,22 @@ export class AuthService {
       );
     }
 
-    const user = await this.prisma.user.findFirst({
-      where: { OR: [{ email: dto.identifier }, { pseudonym: dto.identifier }] },
-      select: { id: true, passwordHash: true, status: true, deletedAt: true }
-    });
-
-    const passwordOk = user ? await this.passwords.verify(user.passwordHash, dto.password) : false;
+    // Un identifiant inconnu coûte le même calcul Argon2 qu'un compte réel :
+    // le temps de réponse ne révèle pas l'existence du compte.
+    const passwordOk = user
+      ? await this.passwords.verify(user.passwordHash, dto.password)
+      : await this.passwords.verifyAgainstDummy(dto.password);
     const unavailable = !user || user.deletedAt !== null || user.status === 'deleted';
 
     if (!passwordOk || unavailable) {
       // Le 5ᵉ échec reste un 401 : le verrou s'applique aux tentatives suivantes.
-      const locked = await this.lockout.recordFailure(dto.identifier);
+      const locked = await this.lockout.recordFailure(lockSubject);
       await this.audit.record({
         actorId: user?.id ?? null,
         action: AUTH_AUDIT_EVENTS.loginFailed,
         targetType: 'user',
         targetId: user?.id ?? null,
-        metadata: { identifier: dto.identifier, locked },
+        metadata: { identifier: identifierRef, locked },
         ipPrefix: context.ipPrefix ?? null
       });
 
@@ -191,7 +213,7 @@ export class AuthService {
       });
     }
 
-    await this.lockout.reset(dto.identifier);
+    await this.lockout.reset(lockSubject);
     const session = await this.sessions.create(user.id, context);
 
     // La série de connexions est un avantage non compétitif : une panne du

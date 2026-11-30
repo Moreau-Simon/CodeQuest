@@ -106,3 +106,103 @@ export function fetchAuditLogs(
   const q = searchParams.toString();
   return api.get(`/admin/audit-logs${q ? `?${q}` : ''}`, { signal });
 }
+
+// ---------------------------------------------------------------------------
+// Contenus (spéc. §4.12) : thématiques, cours, lore, boss, boutique, prérequis
+// ---------------------------------------------------------------------------
+
+export type AdminContentKind = 'themes' | 'lessons' | 'lore' | 'bosses' | 'shop';
+
+export type AdminRecord = Record<string, unknown> & { id: string };
+
+const CONTENT_PATHS: Record<AdminContentKind, string> = {
+  themes: '/admin/themes',
+  lessons: '/admin/lessons',
+  lore: '/admin/lore/chapters',
+  bosses: '/admin/bosses',
+  shop: '/admin/shop/items'
+};
+
+export function listAdminContent(kind: AdminContentKind, signal?: AbortSignal): Promise<AdminRecord[]> {
+  return api.get<AdminRecord[]>(CONTENT_PATHS[kind], { signal });
+}
+
+export function getAdminLesson(lessonId: string, signal?: AbortSignal): Promise<AdminRecord> {
+  return api.get<AdminRecord>(`/admin/lessons/${encodeURIComponent(lessonId)}`, { signal });
+}
+
+export function createAdminContent(
+  kind: AdminContentKind,
+  body: Record<string, unknown>
+): Promise<AdminRecord> {
+  return api.post<AdminRecord>(CONTENT_PATHS[kind], body);
+}
+
+export function updateAdminContent(
+  kind: AdminContentKind,
+  id: string,
+  body: Record<string, unknown>
+): Promise<AdminRecord> {
+  return api.patch<AdminRecord>(`${CONTENT_PATHS[kind]}/${encodeURIComponent(id)}`, body);
+}
+
+export function deleteAdminContent(kind: AdminContentKind, id: string): Promise<unknown> {
+  return api.delete<unknown>(`${CONTENT_PATHS[kind]}/${encodeURIComponent(id)}`);
+}
+
+export interface AdminChallengeSummary {
+  id: string;
+  title: string;
+  type: string;
+  difficulty: number;
+  status: string;
+  themeId: string;
+  currentVersion: number;
+  createdAt: string;
+}
+
+export function listAdminChallenges(signal?: AbortSignal): Promise<AdminChallengeSummary[]> {
+  return api.get<AdminChallengeSummary[]>('/admin/challenges', { signal });
+}
+
+export interface AdminPrerequisite {
+  id: string;
+  challengeId: string;
+  requiredChallengeId: string | null;
+  requiredLevel: number | null;
+  requiredLessonId: string | null;
+  requiredLoreChapterId: string | null;
+}
+
+export function listPrerequisites(challengeId: string, signal?: AbortSignal): Promise<AdminPrerequisite[]> {
+  return api.get<AdminPrerequisite[]>(
+    `/admin/challenges/${encodeURIComponent(challengeId)}/prerequisites`,
+    { signal }
+  );
+}
+
+export function addPrerequisite(
+  challengeId: string,
+  body: Partial<Omit<AdminPrerequisite, 'id' | 'challengeId'>>
+): Promise<AdminPrerequisite> {
+  return api.post<AdminPrerequisite>(
+    `/admin/challenges/${encodeURIComponent(challengeId)}/prerequisites`,
+    body
+  );
+}
+
+export function removePrerequisite(prerequisiteId: string): Promise<void> {
+  return api.delete<void>(`/admin/prerequisites/${encodeURIComponent(prerequisiteId)}`);
+}
+
+export interface AdminRole {
+  key: string;
+  label: string;
+  isGlobal: boolean;
+  users: number;
+  permissions: string[];
+}
+
+export function listAdminRoles(signal?: AbortSignal): Promise<AdminRole[]> {
+  return api.get<AdminRole[]>('/admin/roles', { signal });
+}

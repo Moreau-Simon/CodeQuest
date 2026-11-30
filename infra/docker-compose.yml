@@ -119,15 +119,26 @@ services:
     build:
       context: ..
       dockerfile: services/runner/Dockerfile
+    env_file:
+      - ../.env
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       REDIS_URL: redis://redis:6379
       QUEUE_SUBMISSIONS: ${QUEUE_SUBMISSIONS:-submissions}
       RUNNER_ID: runner-1
+      # gVisor (`runsc`) n'existe que sous Linux : `runc` par défaut en
+      # développement (Windows/macOS/Docker Desktop), `runsc` en production.
+      RUNNER_RUNTIME: ${RUNNER_RUNTIME:-runc}
+    # Le runner crée un conteneur éphémère par exécution via le démon Docker de
+    # l'hôte. Aucun fichier n'est monté dans ces conteneurs (code et entrées
+    # passent par stdin). Sous Linux, renseigner DOCKER_GID (groupe `docker`).
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - '${DOCKER_GID:-0}'
     depends_on:
       redis:
         condition: service_healthy
-    # L'isolation réelle (gVisor, cgroups, seccomp) est ajoutée par T081-T082.
     networks: [backend]
 
   assets:

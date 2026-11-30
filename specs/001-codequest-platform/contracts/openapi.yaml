@@ -261,6 +261,49 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
 
+  /me/friends:
+    get:
+      tags: [Me]
+      summary: Liste des amis suivis (filtre « amis » des classements)
+      responses:
+        '200':
+          description: Amis
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Friend' }
+        '401': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Me]
+      summary: Ajouter un ami par son pseudo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pseudonym]
+              properties:
+                pseudonym: { type: string, minLength: 3, maxLength: 20 }
+      responses:
+        '201':
+          description: Ami ajouté
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Friend' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /me/friends/{userId}:
+    delete:
+      tags: [Me]
+      summary: Retirer un ami
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Ami retiré }
+
   /me/sessions:
     get:
       tags: [Me]
@@ -584,6 +627,10 @@ paths:
         - { name: scopeId, in: query, schema: { type: string, format: uuid } }
         - { name: period, in: query, schema: { type: string, enum: [week, month, season, all] } }
         - { name: cursor, in: query, schema: { type: string } }
+        - name: filter
+          in: query
+          description: "`friends` : restreint le classement à l'appelant et à ses amis (authentification requise)."
+          schema: { type: string, enum: [friends] }
       responses:
         '200':
           description: Entrées classées
@@ -596,6 +643,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/LeaderboardEntry' }
                   nextCursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Error' }
 
   /leaderboards/teams:
     get:
@@ -709,6 +757,26 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/QuizResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /lessons/{lessonId}/positioning:
+    post:
+      tags: [Lessons]
+      summary: Passer le test de positionnement et obtenir une dispense
+      parameters:
+        - { name: lessonId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuizAnswers' }
+      responses:
+        '200':
+          description: Résultat du positionnement
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PositioningResult' }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
 
@@ -1222,6 +1290,12 @@ paths:
         '403': { description: Permission `user:write` requise }
 
   /admin/challenges:
+    get:
+      tags: [Admin]
+      summary: Lister tous les défis (tous statuts) pour l'éditeur
+      responses:
+        '200': { description: Défis }
+        '403': { $ref: '#/components/responses/Error' }
     post:
       tags: [Admin]
       summary: Créer un défi en brouillon
@@ -1314,6 +1388,272 @@ paths:
       responses:
         '201': { description: Événement créé en brouillon }
 
+  /admin/themes:
+    get:
+      tags: [Admin]
+      summary: Lister les thématiques (content:write)
+      responses:
+        '200': { description: Liste }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Admin]
+      summary: Créer les thématiques
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminTheme' }
+      responses:
+        '201': { description: Créé }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /admin/themes/{themeId}:
+    patch:
+      tags: [Admin]
+      summary: Modifier
+      parameters:
+        - { name: themeId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminTheme' }
+      responses:
+        '200': { description: Modifié }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Admin]
+      summary: Supprimer (refusé si des défis ou cours y sont rattachés)
+      parameters:
+        - { name: themeId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Archivé ou retiré }
+        '204': { description: Supprimé }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /admin/lessons:
+    get:
+      tags: [Admin]
+      summary: Lister les cours (content:write)
+      responses:
+        '200': { description: Liste }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Admin]
+      summary: Créer les cours
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminLesson' }
+      responses:
+        '201': { description: Créé }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /admin/lessons/{lessonId}:
+    get:
+      tags: [Admin]
+      summary: Détail
+      parameters:
+        - { name: lessonId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Détail }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [Admin]
+      summary: Modifier
+      parameters:
+        - { name: lessonId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminLesson' }
+      responses:
+        '200': { description: Modifié }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Admin]
+      summary: Archiver le cours
+      parameters:
+        - { name: lessonId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Archivé ou retiré }
+        '204': { description: Supprimé }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /admin/lore/chapters:
+    get:
+      tags: [Admin]
+      summary: Lister les chapitres de lore (content:write)
+      responses:
+        '200': { description: Liste }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Admin]
+      summary: Créer les chapitres de lore
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminLoreChapter' }
+      responses:
+        '201': { description: Créé }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /admin/lore/chapters/{chapterId}:
+    patch:
+      tags: [Admin]
+      summary: Modifier
+      parameters:
+        - { name: chapterId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminLoreChapter' }
+      responses:
+        '200': { description: Modifié }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Admin]
+      summary: Supprimer (refusé si un boss ou un prérequis en dépend)
+      parameters:
+        - { name: chapterId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Archivé ou retiré }
+        '204': { description: Supprimé }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /admin/bosses:
+    get:
+      tags: [Admin]
+      summary: Lister les boss et leurs phases (content:write)
+      responses:
+        '200': { description: Liste }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Admin]
+      summary: Créer les boss et leurs phases
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminBoss' }
+      responses:
+        '201': { description: Créé }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /admin/bosses/{bossId}:
+    patch:
+      tags: [Admin]
+      summary: Modifier
+      parameters:
+        - { name: bossId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminBoss' }
+      responses:
+        '200': { description: Modifié }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Admin]
+      summary: Supprimer (refusé si le boss a déjà été affronté)
+      parameters:
+        - { name: bossId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Archivé ou retiré }
+        '204': { description: Supprimé }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /admin/shop/items:
+    get:
+      tags: [Admin]
+      summary: Lister les objets de la boutique (economy:adjust)
+      responses:
+        '200': { description: Liste }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Admin]
+      summary: Créer les objets de la boutique
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminShopItem' }
+      responses:
+        '201': { description: Créé }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /admin/shop/items/{itemId}:
+    patch:
+      tags: [Admin]
+      summary: Modifier
+      parameters:
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminShopItem' }
+      responses:
+        '200': { description: Modifié }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Admin]
+      summary: Retirer de la vente
+      parameters:
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Archivé ou retiré }
+        '204': { description: Supprimé }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /admin/challenges/{challengeId}/prerequisites:
+    get:
+      tags: [Admin]
+      summary: Lister les prérequis d'un défi
+      parameters:
+        - { name: challengeId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Prérequis }
+    post:
+      tags: [Admin]
+      summary: Ajouter un prérequis (exactement une condition ; graphe acyclique)
+      parameters:
+        - { name: challengeId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminPrerequisite' }
+      responses:
+        '201': { description: Prérequis ajouté }
+        '400': { $ref: '#/components/responses/Error' }
+
+  /admin/prerequisites/{prerequisiteId}:
+    delete:
+      tags: [Admin]
+      summary: Retirer un prérequis
+      parameters:
+        - { name: prerequisiteId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Retiré }
+
+  /admin/roles:
+    get:
+      tags: [Admin]
+      summary: Rôles, permissions et effectifs (user:role)
+      responses:
+        '200': { description: Rôles }
+
   /admin/audit-logs:
     get:
       tags: [Admin]
@@ -1404,6 +1744,88 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
 
   schemas:
+    AdminTheme:
+      type: object
+      properties:
+        slug: { type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' }
+        name: { type: string }
+        loreRegionChapterId: { type: string, format: uuid, nullable: true }
+        sortOrder: { type: integer, minimum: 0 }
+
+    AdminLesson:
+      type: object
+      properties:
+        themeId: { type: string, format: uuid }
+        slug: { type: string }
+        title: { type: string }
+        contentMd: { type: string }
+        order: { type: integer }
+        quiz:
+          type: object
+          nullable: true
+          description: Banque de questions partagée par le mini-quiz et le test de positionnement.
+          additionalProperties: true
+        estimatedMinutes: { type: integer, minimum: 1, maximum: 240 }
+        status: { type: string, enum: [draft, published, archived] }
+
+    AdminLoreChapter:
+      type: object
+      properties:
+        slug: { type: string }
+        title: { type: string }
+        contentMd: { type: string }
+        requiredLevel: { type: integer, minimum: 1 }
+        order: { type: integer }
+        audioKey: { type: string, nullable: true }
+
+    AdminBoss:
+      type: object
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        loreChapterId: { type: string, format: uuid }
+        maxHp: { type: integer, minimum: 1 }
+        rewards: { type: object, nullable: true, additionalProperties: true }
+        phases:
+          type: array
+          description: Phases ordonnées ; la somme des hpShare vaut 100.
+          items:
+            type: object
+            required: [challengeId, hpShare, damageRule]
+            properties:
+              challengeId: { type: string, format: uuid }
+              hpShare: { type: number }
+              damageRule: { type: object, additionalProperties: true }
+
+    AdminShopItem:
+      type: object
+      properties:
+        sku: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [hint, potion, avatar, title, editor_theme, early_access] }
+        priceBits: { type: integer, minimum: 0 }
+        isActive: { type: boolean }
+        metadata: { type: object, additionalProperties: true }
+        availableFrom: { type: string, format: date-time, nullable: true }
+        availableUntil: { type: string, format: date-time, nullable: true }
+
+    AdminPrerequisite:
+      type: object
+      description: Exactement une des quatre conditions.
+      properties:
+        requiredChallengeId: { type: string, format: uuid }
+        requiredLevel: { type: integer, minimum: 1 }
+        requiredLessonId: { type: string, format: uuid }
+        requiredLoreChapterId: { type: string, format: uuid }
+
+    Friend:
+      type: object
+      required: [userId, pseudonym, since]
+      properties:
+        userId: { type: string, format: uuid }
+        pseudonym: { type: string }
+        since: { type: string, format: date-time }
+
     Consent:
       type: object
       required: [purpose, granted, recordedAt]
@@ -1712,7 +2134,7 @@ components:
 
     Lesson:
       type: object
-      required: [id, title, theme, order, status]
+      required: [id, title, theme, order, status, positioningTestAvailable]
       properties:
         id: { type: string, format: uuid }
         title: { type: string }
@@ -1720,6 +2142,7 @@ components:
         order: { type: integer }
         estimatedMinutes: { type: integer }
         status: { type: string, enum: [not_started, in_progress, completed] }
+        positioningTestAvailable: { type: boolean }
         contentMd: { type: string }
         quiz: { $ref: '#/components/schemas/Quiz' }
         applicationChallenge:
@@ -1762,6 +2185,15 @@ components:
         correct: { type: integer, minimum: 0 }
         total: { type: integer, minimum: 0 }
         passed: { type: boolean }
+
+    PositioningResult:
+      type: object
+      required: [score, passed, exempted, source]
+      properties:
+        score: { type: integer, minimum: 0, maximum: 100 }
+        passed: { type: boolean }
+        exempted: { type: boolean }
+        source: { type: string, enum: [positioning, null], nullable: true }
 
     LessonProgress:
       type: object
@@ -1835,9 +2267,10 @@ components:
 
     BattleRoundResult:
       type: object
-      required: [subjectId, score, eliminated]
+      required: [subjectId, displayName, score, eliminated]
       properties:
         subjectId: { type: string, format: uuid }
+        displayName: { type: string }
         score: { type: number }
         eliminated: { type: boolean }
 

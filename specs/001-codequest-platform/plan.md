@@ -159,7 +159,6 @@ projet-codequest/
 │   │   │   ├── queue/                # consommation, retries, idempotence
 │   │   │   ├── sandbox/              # gVisor, cgroups, seccomp, montage temporaire
 │   │   │   └── measure/              # temps CPU, médiane, limites
-│   │   ├── runtimes/                 # images minimales python:3.12, node:20
 │   │   └── Dockerfile
 │   └── assets/                       # service Python de génération
 │       ├── generator/                # PRNG déterministe, LSB, QR altérés

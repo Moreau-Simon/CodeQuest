@@ -91,6 +91,7 @@ export class SubmissionsService {
     // explicitement démarré, une fenêtre ouverte et un défi rattaché à l'event.
     // Tout refus intervenant **avant** l'insertion : aucune soumission n'est
     // enregistrée, même si le client envoie une clé d'idempotence valide.
+    let battleRoundId: string | null = null;
     if (input.eventId) {
       if (!UUID_PATTERN.test(input.eventId)) {
         throw new BadRequestException({
@@ -98,10 +99,13 @@ export class SubmissionsService {
           message: 'Identifiant d’événement invalide'
         });
       }
-      await this.eventAttempts.assertCanSubmit(input.eventId, user.id);
-      const link = await this.prisma.eventChallenge.findUnique({
-        where: { eventId_challengeId: { eventId: input.eventId, challengeId } }
-      });
+      const gate = await this.eventAttempts.assertCanSubmit(input.eventId, user.id, challengeId);
+      battleRoundId = gate.battleRoundId;
+      const link = gate.linked
+        ? true
+        : await this.prisma.eventChallenge.findUnique({
+            where: { eventId_challengeId: { eventId: input.eventId, challengeId } }
+          });
       if (!link) {
         throw new ForbiddenException({
           code: 'EVENT_CHALLENGE_FORBIDDEN',
@@ -201,7 +205,9 @@ export class SubmissionsService {
     }
 
     const ciphertext = Buffer.from(version.testsEncrypted);
-    const submission = await this.prisma.submission.create({
+    let submission;
+    try {
+      submission = await this.prisma.submission.create({
       data: {
         id,
         challengeId,
@@ -209,6 +215,7 @@ export class SubmissionsService {
         userId: user.id,
         teamId: input.teamId ?? null,
         eventId: input.eventId ?? null,
+        battleRoundId,
         bossPhaseId: input.bossPhaseId ?? null,
         language: input.language,
         code: input.code,
@@ -220,6 +227,17 @@ export class SubmissionsService {
         hintsUsed: attempt?.hintsUsed ?? 0
       }
     });
+    } catch (error) {
+      // Deux soumissions simultanées au même essai d'événement : l'index
+      // unique partiel tranche, la seconde est refusée (FR-062).
+      if (input.eventId && this.prisma.isUniqueConstraintError(error)) {
+        throw new ConflictException({
+          code: 'EVENT_ATTEMPT_ALREADY_USED',
+          message: 'Une seule soumission est autorisée pour cet essai'
+        });
+      }
+      throw error;
+    }
 
     const job: SubmissionJob = {
       jobId: id,

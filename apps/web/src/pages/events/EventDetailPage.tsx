@@ -72,7 +72,10 @@ export function EventDetailPage(): JSX.Element {
         <ul className="mt-2 flex flex-wrap gap-4">
           {event.challengeIds.map((challengeId) => (
             <li key={challengeId}>
-              <Link to={`/challenges/${challengeId}`} className="text-sm font-semibold">
+              <Link
+                to={`/challenges/${challengeId}?eventId=${encodeURIComponent(eventId)}`}
+                className="text-sm font-semibold"
+              >
                 {challengeId.slice(0, 8)}
               </Link>
             </li>

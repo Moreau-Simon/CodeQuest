@@ -16,22 +16,27 @@ export const LEADERBOARD_SCOPES: readonly LeaderboardScopeType[] = [
 ];
 
 /**
- * Encodage du ZSET (R7) : `score × 10^10 + (MAX_TS − ts)` où le score est en
- * centièmes de point et `MAX_TS = 9_999_999_999` secondes.
+ * Encodage du ZSET (R7, corrigé par l'audit 2026-11-29) :
+ * `score_centièmes × 10^9 + (PLAFOND − secondes depuis le 2026-01-01)`.
  *
- * Le multiplicateur `10^10` est supérieur à l'amplitude du départage
- * (timestamp Unix en secondes, ≈ 1,8 × 10^9) : un écart d'un centième de point
- * domine toujours le départage temporel. Le score encodé reste un entier
- * exact en double (≤ 10^15 pour un score ≤ 10 000 points, bien en dessous de
- * 2^53). Trier par score décroissant donne donc : score métier décroissant,
- * puis soumission retenue la plus ancienne d'abord (FR-048).
+ * Un double représente exactement les entiers jusqu'à 2^53 ≈ 9,007 × 10^15 :
+ * l'encodage reste exact jusqu'à **90 071 points** cumulés (contre ≈ 9 007
+ * avec l'ancien multiplicateur 10^10 et un horodatage Unix complet), avec un
+ * départage à la seconde jusqu'en 2057. Trier par score décroissant donne :
+ * score métier décroissant, puis soumission retenue la plus ancienne (FR-048).
+ * Au-delà du plafond exact, l'ordre par score reste juste ; seul le départage
+ * fin peut s'arrondir, et le miroir PostgreSQL (`tiebreak_at`) fait foi.
  */
-export const SCORE_CENTS_SCALE = 10_000_000_000;
-export const TIEBREAK_CEILING_SECONDS = 9_999_999_999;
+export const SCORE_CENTS_SCALE = 1_000_000_000;
+export const TIEBREAK_EPOCH_SECONDS = Date.UTC(2026, 0, 1) / 1_000;
+export const TIEBREAK_CEILING_SECONDS = 999_999_999;
+/** Score maximal encodé sans perte (en points). */
+export const MAX_EXACT_SCORE = Math.floor(Number.MAX_SAFE_INTEGER / SCORE_CENTS_SCALE) / 100;
 
 export function encodeLeaderboardScore(score: number | string, tiebreakAt: Date): number {
   const cents = Math.round(Number(score) * 100);
-  const seconds = Math.floor(tiebreakAt.getTime() / 1_000);
+  const elapsed = Math.floor(tiebreakAt.getTime() / 1_000) - TIEBREAK_EPOCH_SECONDS;
+  const seconds = Math.min(Math.max(elapsed, 0), TIEBREAK_CEILING_SECONDS);
   return cents * SCORE_CENTS_SCALE + (TIEBREAK_CEILING_SECONDS - seconds);
 }
 
@@ -44,7 +49,7 @@ export function decodeLeaderboardScore(encoded: number | string): DecodedLeaderb
   const value = Math.trunc(Number(encoded));
   const cents = Math.floor(value / SCORE_CENTS_SCALE);
   const tiebreak = value - cents * SCORE_CENTS_SCALE;
-  const seconds = TIEBREAK_CEILING_SECONDS - tiebreak;
+  const seconds = TIEBREAK_CEILING_SECONDS - tiebreak + TIEBREAK_EPOCH_SECONDS;
   return { score: cents / 100, achievedAt: new Date(seconds * 1_000) };
 }
 
@@ -54,7 +59,8 @@ export function leaderboardKey(
   scopeId: string,
   subjectType: SubjectType = 'player'
 ): string {
-  return `lb:${scope}:${scopeId}:${subjectType}`;
+  // `v2` : l'encodage a changé, les anciens ZSET sont ignorés puis reconstruits.
+  return `lb:v2:${scope}:${scopeId}:${subjectType}`;
 }
 
 /** Room temps réel d'une vue de classement (FR-049). */

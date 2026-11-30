@@ -18,8 +18,10 @@ schéma et de conception sont dans [data-model.md](./data-model.md) et [plan.md]
 | k6 | 0.50 | charge |
 | GitHub CLI | 2.40 | workflows |
 
-> Sur macOS/Windows, le runner ne peut pas utiliser gVisor : le profil `local-mock` remplace
-> l'exécution par un runner simulé déterministe. Les scénarios marqués **[Linux]** sont alors ignorés.
+> Sur macOS/Windows, le runner ne peut pas utiliser gVisor : le runner utilise le runtime `runc`
+> (`RUNNER_RUNTIME=runc`, valeur par défaut du compose de développement) : l'exécution est réelle, avec
+> les mêmes restrictions (réseau coupé, racine en lecture seule, seccomp, UID séparés), sans la couche
+> noyau de gVisor. Les scénarios marqués **[Linux]** (isolation gVisor) sont alors ignorés.
 
 ## 2. Démarrage
 
@@ -309,4 +311,4 @@ constatée sur les classements reconstruits (SC-009).
 | `409 ATTEMPT_ALREADY_STARTED` | seconde tentative sur le même défi | comportement attendu (A5), une seule tentative en v1 |
 | `503 ASSETS_SEED_MISMATCH` | clés HMAC divergentes entre l'API et le service assets | aligner `ASSETS_SEED_KEY` des deux services puis relancer |
 | Images d'assets absentes | MinIO indisponible ou seed purgée | relancer `POST /generate`, la graine reproduit l'identique |
-| `runsc` introuvable | hôte non Linux | utiliser le profil `local-mock`, ignorer S4 |
+| `runsc` introuvable | hôte non Linux | `RUNNER_RUNTIME=runc`, ignorer S4 |

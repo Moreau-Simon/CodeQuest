@@ -148,6 +148,31 @@ describe('US14 — battle royale (T217)', () => {
     expect(result.eliminated).toBe(false);
   });
 
+  it('élimine en priorité un participant qui n’a rien soumis (audit 2026-11-29)', async () => {
+    const { eventId } = await fixture();
+    const service = api.app.get(RoundServiceClass);
+    const round = await service.schedule(eventId, { challengeId, startsAt: NOW, endsAt: ENDS_AT });
+    clock.set(NOW);
+    await service.openDue();
+    // Sept joueurs soumettent, le huitième (players[7]) reste silencieux.
+    for (let index = 0; index < 7; index += 1) {
+      await service.recordResult(round.id, {
+        subjectType: 'player',
+        subjectId: players[index]!.id,
+        score: 100,
+        submittedAt: new Date(NOW.getTime() + index * 1_000)
+      });
+    }
+    clock.set(ENDS_AT);
+    const summary = (await service.closeDue()).find((entry) => entry.roundId === round.id);
+    expect(summary?.eliminated.map((entry) => entry.subjectId)).toEqual([players[7]!.id]);
+
+    const rounds = await players[0]!.agent.get(`/api/v1/events/${eventId}/rounds`);
+    expect(rounds.body[0].results[0]).toEqual(
+      expect.objectContaining({ displayName: expect.stringMatching(/^br-p/) })
+    );
+  });
+
   it('refuse toute soumission à un participant éliminé (mode spectateur)', async () => {
     const { eventId } = await fixture();
     const service = api.app.get(RoundServiceClass);

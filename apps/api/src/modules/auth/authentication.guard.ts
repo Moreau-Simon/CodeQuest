@@ -3,7 +3,7 @@ import type { Request } from 'express';
 import { verifyAccessToken } from '../../common/auth/access-token';
 import type { AuthenticatedUser } from '../../common/auth/authenticated-user';
 import { requestStore } from '../../common/middleware/request-context.middleware';
-import { env } from '../../config/env';
+import { accessTokenSecret } from '../../config/env';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ACCESS_COOKIE } from './session.cookies';
 import { SessionService } from './session.service';
@@ -29,7 +29,7 @@ export class AuthenticationGuard implements CanActivate {
 
     let payload: ReturnType<typeof verifyAccessToken>;
     try {
-      payload = verifyAccessToken(token, env.SESSION_SECRET);
+      payload = verifyAccessToken(token, accessTokenSecret());
     } catch {
       return true;
     }

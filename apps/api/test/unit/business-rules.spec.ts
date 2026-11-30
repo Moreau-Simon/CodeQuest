@@ -85,8 +85,10 @@ describe('Bornes de validation du scoring (T264)', () => {
   it('borne le ratio de tests et le bonus de performance', () => {
     const excess = scorer.compute({ ...base, testsPassed: 50 });
     expect(excess.testsRatio).toBe(1);
-    expect(scorer.compute({ ...base, cpuTimeMedianMs: -500 }).perfRatio).toBe(1);
-    expect(scorer.score(base)).toBeCloseTo(111.25, 2);
+    expect(scorer.compute({ ...base, testsPassed: 10, cpuTimeMedianMs: -500 }).perfRatio).toBe(1);
+    // 8/10 tests : défi non validé, aucun point (FR-029).
+    expect(scorer.score(base)).toBe(0);
+    expect(scorer.score({ ...base, testsPassed: 10 })).toBeCloseTo(131.25, 2);
   });
 });
 

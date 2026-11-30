@@ -126,6 +126,8 @@ model User {
   chatSanctions       ChatSanction[]           @relation("ChatSanctionedUser")
   issuedChatSanctions ChatSanction[]           @relation("ChatSanctionIssuer")
   createdTransactions Transaction[]            @relation("TransactionCreatedBy")
+  friendships         Friendship[]             @relation("FriendshipOwner")
+  friendOf            Friendship[]             @relation("FriendshipFriend")
 
   // Liste admin cursorisée par createdAt DESC (T262).
   @@index([createdAt(sort: Desc)])
@@ -513,6 +515,8 @@ model Submission {
   userId             String           @map("user_id") @db.Uuid
   teamId             String?          @map("team_id") @db.Uuid
   eventId            String?          @map("event_id") @db.Uuid
+  /// Manche de battle royale visée (un essai par manche, spéc. §4.11).
+  battleRoundId      String?          @map("battle_round_id") @db.Uuid
   bossPhaseId        String?          @map("boss_phase_id") @db.Uuid
   language           String
   code               String
@@ -539,6 +543,7 @@ model Submission {
   user      User             @relation(fields: [userId], references: [id], onDelete: Restrict)
   attempt   ChallengeAttempt? @relation(fields: [attemptId], references: [id], onDelete: Restrict)
   event     Event?            @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  battleRound BattleRound?    @relation(fields: [battleRoundId], references: [id], onDelete: SetNull)
   bossPhase BossPhase?        @relation(fields: [bossPhaseId], references: [id], onDelete: SetNull)
   roundResults RoundResult[]
   bestScores BestScore[]
@@ -971,6 +976,7 @@ model BattleRound {
   event     Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
   challenge Challenge     @relation(fields: [challengeId], references: [id], onDelete: Restrict)
   results   RoundResult[]
+  submissions Submission[]
 
   @@unique([eventId, roundNumber])
   @@index([eventId, status, startsAt])
@@ -1325,4 +1331,19 @@ model SimilarityFinding {
   @@unique([challengeId, submissionAId, submissionBId])
   @@index([status, createdAt])
   @@map("similarity_findings")
+}
+
+/// Liste d'amis d'un joueur (filtre « amis » des classements, spéc. §4.3).
+/// Relation orientée : ajouter un ami ne l'oblige à rien.
+model Friendship {
+  userId    String   @map("user_id") @db.Uuid
+  friendId  String   @map("friend_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user   User @relation("FriendshipOwner", fields: [userId], references: [id], onDelete: Cascade)
+  friend User @relation("FriendshipFriend", fields: [friendId], references: [id], onDelete: Cascade)
+
+  @@id([userId, friendId])
+  @@index([friendId])
+  @@map("friendships")
 }

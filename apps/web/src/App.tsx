@@ -2,6 +2,7 @@ import { Link, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/layout/AppLayout';
 import { RequireAuth } from './components/layout/RequireAuth';
 import { t } from './i18n';
+import { AdminContentPage } from './pages/admin/AdminContentPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import { AuditLogPage } from './pages/admin/AuditLogPage';
 import { ChallengeEditorPage } from './pages/admin/ChallengeEditorPage';
@@ -102,6 +103,7 @@ export function App(): JSX.Element {
           <Route path="settings/sessions" element={<SessionsPage />} />
           <Route path="admin" element={<AdminDashboardPage />} />
           <Route path="admin/challenges/new" element={<ChallengeEditorPage />} />
+          <Route path="admin/content" element={<AdminContentPage />} />
           <Route path="admin/users" element={<UsersAdminPage />} />
           <Route path="admin/audit" element={<AuditLogPage />} />
         </Route>

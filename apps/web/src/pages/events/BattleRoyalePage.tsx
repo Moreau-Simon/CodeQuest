@@ -47,7 +47,10 @@ export function RoundBoard({ event, rounds, live, spectator = false }: RoundBoar
       </p>
       <p className="mt-1 text-sm">
         {t('battle.challenge')} :{' '}
-        <Link to={`/challenges/${encodeURIComponent(challengeId)}`} className="font-semibold">
+        <Link
+          to={`/challenges/${encodeURIComponent(challengeId)}?eventId=${encodeURIComponent(event.id)}`}
+          className="font-semibold"
+        >
           {challengeId.slice(0, 8)}
         </Link>
       </p>
@@ -87,7 +90,7 @@ export function RoundBoard({ event, rounds, live, spectator = false }: RoundBoar
           <tbody>
             {results.map((result) => (
               <tr key={result.subjectId}>
-                <td>{result.subjectId}</td>
+                <td>{result.displayName}</td>
                 <td>{result.score}</td>
               </tr>
             ))}

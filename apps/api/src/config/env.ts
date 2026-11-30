@@ -37,6 +37,11 @@ const schema = z.object({
   REDIS_PREFIX: z.string().default('codequest'),
 
   SESSION_SECRET: z.string().min(32, 'SESSION_SECRET doit faire au moins 32 caractères'),
+  /**
+   * Secret dédié aux jetons d'accès JWT. S'il est absent, `SESSION_SECRET` est
+   * utilisé (compatibilité) ; le distinguer limite l'impact d'une fuite.
+   */
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET doit faire au moins 32 caractères').optional(),
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
   REFRESH_TOKEN_SLIDING_DAYS: z.coerce.number().int().positive().default(7),
@@ -100,6 +105,7 @@ export type Env = z.infer<typeof schema>;
 const FILE_BACKED_SECRETS = [
   'DATABASE_URL',
   'SESSION_SECRET',
+  'JWT_SECRET',
   'AES_KEY_BASE64',
   'MINIO_SECRET_KEY',
   'LIVEKIT_API_SECRET',
@@ -133,3 +139,8 @@ function load(): Env {
 }
 
 export const env: Env = load();
+
+/** Secret de signature des jetons d'accès (JWT_SECRET, sinon SESSION_SECRET). */
+export function accessTokenSecret(): string {
+  return env.JWT_SECRET ?? env.SESSION_SECRET;
+}

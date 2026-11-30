@@ -33,7 +33,11 @@ describe('golden — tri (T069)', () => {
     expect(service.score({ ...challenge, testsPassed: 0, cpuTimeMedianMs: 100 })).toBe(0);
   });
 
-  it('partiel (10/20, 1 000 ms)', () => {
-    expect(service.score({ ...challenge, testsPassed: 10, cpuTimeMedianMs: 1_000 })).toBe(214.86);
+  it('partiel (10/20, 1 000 ms) : non validé, aucun point (FR-029)', () => {
+    expect(service.score({ ...challenge, testsPassed: 10, cpuTimeMedianMs: 1_000 })).toBe(0);
+  });
+
+  it('presque correct mais très rapide (19/20, 10 ms) : aucun bonus de performance', () => {
+    expect(service.score({ ...challenge, testsPassed: 19, cpuTimeMedianMs: 10 })).toBe(0);
   });
 });

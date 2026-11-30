@@ -50,7 +50,7 @@ Journal exécuté sur la branche finale après rebase sur `main` :
 
 ## Écarts
 
-1. **[Linux]** `runsc` (gVisor) absent sur macOS : S4 est couvert par le profil `local-mock` et la
+1. **[Linux]** `runsc` (gVisor) absent sur macOS : S4 est couvert par `RUNNER_RUNTIME=runc` et la
    campagne d’évasion documentée ; l’isolation réelle reste validée sur les runners Linux de la CI.
 2. `k6` n’est pas installé sur l’hôte : les trois scripts de charge existent et sont syntaxiquement
    validés, mais les mesures p95 proviennent de la dernière campagne `infra/load/RESULTS.md`.
