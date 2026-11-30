@@ -22,6 +22,7 @@ Autorité : `.specify/memory/constitution.md` ; spec et contrats : `specs/001-co
 - Migrations Prisma versionnées et réversibles, jamais de modification d'une migration déjà fusionnée
 - Ne jamais supprimer `avancement.md` ni `PLAN_DE_REALISATION.md` ; les mettre à jour après chaque lot livré (nouvelle section datée, sans réécrire l'historique)
 - Skills et plugins Claude : uniquement en portée projet (`.claude/skills`, `.claude/settings.json`), jamais dans `~/.claude` ; tout ajout tiers passe d'abord par `skill-inspector`
+- Le dossier `.claude/` reste local : ignoré par Git, jamais poussé sur GitHub
 
 # Pièges connus
 - Tests d'intégration : ne pas importer `src/config/env` (ni un module qui le charge) en haut de fichier ; l'importer après que les URL des conteneurs sont connues

@@ -181,9 +181,8 @@ desktop.ini
 *.swp
 *~
 
-# Claude Code : réglages et notes personnels (les skills et .claude/settings.json restent versionnés)
-.claude/settings.local.json
-.claude/worktrees/
+# Claude Code : tout le dossier .claude (skills, réglages, worktrees) reste local, jamais sur GitHub
+.claude/
 CLAUDE.local.md
 
 # Sorties générées par les plugins Claude Code du projet

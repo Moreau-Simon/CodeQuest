@@ -796,3 +796,14 @@ refuse le pull anonyme (même pour les tags 2024–2025) et `ghcr.io/minio/minio
   part, donc sur un MinIO neuf `/health/ready` reste `minio: down` (`NotFound`) tant que les buckets ne sont
   pas créés. La session de correction, partie de `main`, a aussi vu l'image API planter au démarrage
   (`Prisma.validator is not a function`) : déjà corrigé sur `fix/ecarts` par l'écart B-5 (§ 15).
+
+## 18. Dossier `.claude/` retiré du dépôt (30 novembre 2026)
+
+- **Décision** : le dossier `.claude/` (skills, `settings.json`, worktrees, `launch.json`) ne doit plus
+  apparaître sur GitHub. Il est ignoré en entier par `.gitignore` et retiré de l'index
+  (`git rm -r --cached .claude`, 74 fichiers) ; les fichiers restent sur le poste, les skills du projet
+  continuent de fonctionner en local.
+- **Conséquence** : un nouveau clone n'a plus les skills ni les réglages Claude du projet. Les fichiers
+  restent visibles dans l'historique des commits déjà poussés (PR #29) ; l'entrée de `.gitleaksignore`
+  qui vise ce commit est conservée pour que le scan de l'historique reste vert.
+- `CLAUDE.md` le précise dans les règles non négociables.
