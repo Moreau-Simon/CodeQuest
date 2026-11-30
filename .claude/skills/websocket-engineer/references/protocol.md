@@ -10,14 +10,14 @@ GET /socket.io/?EIO=4&transport=websocket HTTP/1.1
 Host: example.com
 Upgrade: websocket
 Connection: Upgrade
-Sec-WebSocket-Key: x3JJHMbDL1EzLkh9GBhXDw==
+Sec-WebSocket-Key: <nonce base64 de 16 octets aléatoires>
 Sec-WebSocket-Version: 13
 
 Server → Client: HTTP 101 Switching Protocols
 HTTP/1.1 101 Switching Protocols
 Upgrade: websocket
 Connection: Upgrade
-Sec-WebSocket-Accept: HSmrc0sMlYUkAGmm5OPpG2HaGWk=
+Sec-WebSocket-Accept: <base64(SHA-1(clé + GUID RFC 6455))>
 ```
 
 ### Frame Structure
