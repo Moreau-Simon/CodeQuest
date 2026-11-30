@@ -23,7 +23,7 @@ export interface RoundStartedPayload {
 
 export interface RoundClosedPayload {
   roundNumber: number;
-  results: Array<{ subjectId: string; score: number }>;
+  results: Array<{ subjectId: string; displayName: string; score: number }>;
 }
 
 /**

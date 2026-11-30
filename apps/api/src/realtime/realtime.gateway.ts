@@ -21,7 +21,7 @@ import type { Redis } from 'ioredis';
 import { verifyAccessToken } from '../common/auth/access-token';
 import { uuidv7 } from '../common/uuid';
 import { MetricsService } from '../common/metrics/metrics.service';
-import { env } from '../config/env';
+import { accessTokenSecret, env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.module';
 import {
@@ -501,7 +501,7 @@ export class RealtimeGateway
 
     let payload;
     try {
-      payload = verifyAccessToken(token, env.SESSION_SECRET);
+      payload = verifyAccessToken(token, accessTokenSecret());
     } catch {
       throw new RealtimeAuthError('UNAUTHENTICATED');
     }

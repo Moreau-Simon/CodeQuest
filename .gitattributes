@@ -1,0 +1,17 @@
+# Fins de ligne normalisées (LF) dans le dépôt, quel que soit l'OS : évite
+# qu'une copie Windows/OneDrive apparaisse entièrement modifiée.
+* text=auto eol=lf
+
+# Scripts shell : toujours LF, même extraits sous Windows.
+*.sh text eol=lf
+
+# Binaires
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.db binary
+*.woff binary
+*.woff2 binary

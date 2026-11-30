@@ -3,6 +3,7 @@ import { config, logger } from '../config';
 import { detectAbuse } from '../measure/abuse';
 import { measureCpu } from '../measure/cpu';
 import { normalizeLimits } from '../measure/limits';
+import { evaluateCases, type SupervisorReport } from '../sandbox/harness';
 import { DockerSandbox } from '../sandbox/sandbox';
 import { loadTestsFromJob } from '../sandbox/tests-loader';
 import { JobLedger } from './ledger';
@@ -14,19 +15,14 @@ export interface SandboxLike {
     language: 'python' | 'javascript';
     code: string;
     limits: SubmissionJobData['limits'];
-    tests: Array<{ input: unknown; expected: unknown }>;
+    inputs: unknown[];
   }): Promise<{
     exitCode: number;
-    stdout: string;
     stderr: string;
     timedOut: boolean;
     cpuTimeMs: number;
-    harness: {
-      status: 'passed' | 'failed' | 'error';
-      passed?: number;
-      total?: number;
-      reason?: string | null;
-    } | null;
+    cpuSource?: SupervisorReport['cpuSource'];
+    report: SupervisorReport | null;
   }>;
 }
 
@@ -41,8 +37,10 @@ export interface ProcessorDependencies {
  * Traite un job de soumission (T080) :
  * 1. acquitte un doublon sans réexécution ;
  * 2. publie `started` ;
- * 3. déchiffre les tests, exécute 5 runs mesurés ;
- * 4. détecte les abus et publie le verdict brut (aucun score calculé ici).
+ * 3. déchiffre les tests, n'envoie que les **entrées** au bac à sable et
+ *    compare lui-même les empreintes renvoyées aux sorties attendues ;
+ * 4. exécute 5 runs mesurés en temps CPU (médiane) ;
+ * 5. détecte les abus et publie le verdict brut (aucun score calculé ici).
  */
 export async function processSubmission(
   job: SubmissionJobData,
@@ -64,21 +62,16 @@ export async function processSubmission(
     });
 
     const tests = loadTestsFromJob(job.testsRef, job.challengeVersionId, config.AES_KEY_BASE64);
+    const expected = tests.cases.map((testCase) => testCase.expected);
     const sandboxJob = {
       submissionId,
       language: job.language,
       code: job.code,
       limits: job.limits,
-      tests: tests.cases
+      inputs: tests.cases.map((testCase) => testCase.input)
     };
 
     const first = await dependencies.sandbox.run(sandboxJob);
-    const measurement = await measureCpu(
-      async () => (await dependencies.sandbox.run(sandboxJob)).cpuTimeMs,
-      5,
-      7,
-      [first.cpuTimeMs]
-    );
 
     const limits = normalizeLimits(job.limits);
     const abuse = detectAbuse({
@@ -87,16 +80,30 @@ export async function processSubmission(
       networkAttempts: /network is unreachable|connect: permission denied/i.test(first.stderr)
         ? 1
         : 0,
-      outputBytes: Buffer.byteLength(first.stdout) + Buffer.byteLength(first.stderr),
+      outputBytes: Buffer.byteLength(first.stderr),
       maxOutputBytes: limits.outputBytes
     });
+
+    // Le verdict est calculé ici, hors du conteneur : `total` provient des
+    // tests déchiffrés, jamais de la sortie du code joueur.
+    const evaluation = evaluateCases(first.report, expected);
 
     let status: RunnerResult['status'];
     if (abuse.rejected) status = 'rejected';
     else if (first.timedOut) status = 'timeout';
-    else if (!first.harness || first.harness.status === 'error') status = 'error';
-    else if (first.harness.status === 'passed') status = 'passed';
-    else status = 'failed';
+    else status = evaluation.status;
+
+    // Seule une solution validée (100 % des tests) reçoit un score : les
+    // runs de mesure supplémentaires ne sont lancés que dans ce cas.
+    const measurement =
+      status === 'passed'
+        ? await measureCpu(
+            async () => (await dependencies.sandbox.run(sandboxJob)).cpuTimeMs,
+            5,
+            7,
+            [first.cpuTimeMs]
+          )
+        : await measureCpu(async () => first.cpuTimeMs, 1, 1, [first.cpuTimeMs]);
 
     const verdictReason =
       status === 'rejected'
@@ -104,8 +111,8 @@ export async function processSubmission(
         : status === 'timeout'
           ? 'Dépassement du temps d’exécution'
           : status === 'error'
-            ? 'Erreur pendant l’exécution du code'
-            : (first.harness?.reason ?? null);
+              ? (evaluation.reason ?? 'Erreur pendant l’exécution du code')
+              : evaluation.reason;
 
     const result: RunnerResult = {
       kind: 'verdict',
@@ -115,12 +122,12 @@ export async function processSubmission(
       cpuTimesMs: measurement.cpuTimesMs,
       cpuTimeMedianMs: measurement.cpuTimeMedianMs,
       cpuTimeStdDevMs: measurement.cpuTimeStdDevMs,
-      testsPassed: first.harness?.passed ?? 0,
-      testsTotal: first.harness?.total ?? tests.cases.length,
+      testsPassed: status === 'passed' || status === 'failed' ? evaluation.passed : 0,
+      testsTotal: tests.cases.length,
       verdictReason,
       failure: null,
       sandbox: {
-        runtime: 'gvisor',
+        runtime: config.RUNNER_RUNTIME === 'runc' ? 'runc' : 'gvisor',
         image: job.language === 'python' ? config.PYTHON_IMAGE : config.NODE_IMAGE,
         exitCode: first.exitCode,
         oomKilled: false,
@@ -160,5 +167,15 @@ export function createSubmissionWorker(
 }
 
 export function defaultDependencies(publisher: ResultPublisher): ProcessorDependencies {
-  return { sandbox: new DockerSandbox(), publisher, ledger: new JobLedger() };
+  return {
+    sandbox: new DockerSandbox({
+      dockerPath: config.DOCKER_PATH,
+      runtime: config.RUNNER_RUNTIME,
+      pythonImage: config.PYTHON_IMAGE,
+      nodeImage: config.NODE_IMAGE,
+      seccompProfile: config.SECCOMP_PROFILE
+    }),
+    publisher,
+    ledger: new JobLedger()
+  };
 }

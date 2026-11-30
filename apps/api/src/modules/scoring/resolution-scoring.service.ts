@@ -84,11 +84,14 @@ export class ResolutionScoringService {
           input.basePoints * MAX_PENALTY_RATIO
         );
 
-    const raw =
-      input.basePoints * testsRatio +
-      (bonusEligible && testsRatio > 0 ? input.perfMax * timeRatio : 0) -
-      hintPenalty -
-      linePenalty;
+    // FR-029 : seule une résolution complète (100 % des tests) est scorée.
+    const validated = input.testsPassed >= input.testsTotal;
+    const raw = validated
+      ? input.basePoints +
+        (bonusEligible ? input.perfMax * timeRatio : 0) -
+        hintPenalty -
+        linePenalty
+      : 0;
     const score = Math.round(clamp(raw, 0, input.basePoints + input.perfMax) * 100) / 100;
 
     return {

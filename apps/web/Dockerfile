@@ -17,3 +17,5 @@ COPY ${NGINX_CONF} /etc/nginx/conf.d/default.conf
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 USER nginx:nginx
 EXPOSE 8080
+HEALTHCHECK --interval=15s --timeout=3s --retries=5 \
+  CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1

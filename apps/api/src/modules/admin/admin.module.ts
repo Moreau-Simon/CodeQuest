@@ -6,14 +6,30 @@ import { AuditController } from './audit.controller';
 import { ChallengeValidationService } from './challenge-validation.service';
 import { ChallengesAdminController } from './challenges.admin.controller';
 import { ChallengesAdminService } from './challenges.admin.service';
+import { ContentAdminController } from './content.admin.controller';
+import { ContentAdminService } from './content.admin.service';
+import { PrerequisiteGraphService } from '../challenges/prerequisite-graph.service';
 import { ModerationPolicy } from './moderation.policy';
 import { StatsController } from './stats.controller';
 import { UsersAdminController } from './users.admin.controller';
 
 @Module({
   imports: [AuditModule, RbacModule],
-  controllers: [ChallengesAdminController, UsersAdminController, AuditController, StatsController],
-  providers: [ChallengesAdminService, ChallengeValidationService, ModerationPolicy, AesGcmService],
+  controllers: [
+    ChallengesAdminController,
+    ContentAdminController,
+    UsersAdminController,
+    AuditController,
+    StatsController
+  ],
+  providers: [
+    ChallengesAdminService,
+    ChallengeValidationService,
+    ContentAdminService,
+    PrerequisiteGraphService,
+    ModerationPolicy,
+    AesGcmService
+  ],
   exports: [ChallengesAdminService, ChallengeValidationService, ModerationPolicy]
 })
 export class AdminModule {}

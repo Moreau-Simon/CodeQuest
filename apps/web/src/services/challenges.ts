@@ -98,7 +98,14 @@ export function startAttempt(challengeId: string): Promise<ChallengeAttempt> {
 
 export function submitSolution(
   challengeId: string,
-  input: { language: 'python' | 'javascript'; code: string; attemptId?: string; teamId?: string },
+  input: {
+    language: 'python' | 'javascript';
+    code: string;
+    attemptId?: string;
+    teamId?: string;
+    /** Soumission au titre d'un événement (essai unique, spéc. §4.4). */
+    eventId?: string;
+  },
   idempotencyKey?: string
 ): Promise<Submission> {
   return api.post<Submission>(`/challenges/${encodeURIComponent(challengeId)}/submissions`, input, {

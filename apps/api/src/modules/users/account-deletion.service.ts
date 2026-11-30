@@ -99,6 +99,15 @@ export class AccountDeletionService {
       );
     }
 
+    // Les listes d'amis sont des données personnelles sans valeur pour
+    // l'intégrité des classements : elles disparaissent dès la suppression.
+    if (await this.hasTable('friendships')) {
+      await this.prisma.$executeRawUnsafe(
+        `DELETE FROM "friendships" WHERE "user_id" = $1::uuid OR "friend_id" = $1::uuid`,
+        userId
+      );
+    }
+
     void now;
   }
 

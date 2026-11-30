@@ -100,8 +100,9 @@ export class VerdictConsumer implements OnModuleInit, OnModuleDestroy {
     const timed =
       submission.challenge.type === 'debugging' || submission.challenge.type === 'decryption';
     const verdictReached = result.status === 'passed' || result.status === 'failed';
-    const scored =
-      verdictReached && testsTotal > 0 && (timed ? submission.attempt !== null : median !== null);
+    // FR-029 : un défi n'est validé (et scoré) que si 100 % des tests passent.
+    const validated = result.status === 'passed' && testsTotal > 0 && testsPassed === testsTotal;
+    const scored = validated && (timed ? submission.attempt !== null : median !== null);
 
     let score = 0;
     if (scored && timed && submission.attempt) {
@@ -168,7 +169,12 @@ export class VerdictConsumer implements OnModuleInit, OnModuleDestroy {
         where: { challengeId_subjectType_subjectId: key }
       });
 
-      if (!existing || Number(existing.score) < score) {
+      // FR-032 : tolérance ±5 % — une amélioration non significative ne
+      // remplace pas le meilleur score retenu.
+      if (
+        validated &&
+        ScoringService.isSignificantImprovement(score, existing ? Number(existing.score) : null)
+      ) {
         await tx.bestScore.upsert({
           where: { challengeId_subjectType_subjectId: key },
           create: {
@@ -211,6 +217,24 @@ export class VerdictConsumer implements OnModuleInit, OnModuleDestroy {
         await bosses.applyPhaseVerdict(submission.id, result.status, score);
       } catch (error) {
         this.logger.error('Impossible d’appliquer le verdict de boss', error as Error);
+      }
+    }
+
+    // Spéc. §4.11 : le verdict d'une soumission de manche alimente le
+    // classement de la manche (score nul si le défi n'est pas validé).
+    if (submission.battleRoundId) {
+      try {
+        const { RoundService } = await import('../battle-royale/round.service');
+        const rounds = this.moduleRef.get(RoundService, { strict: false });
+        await rounds.recordResult(submission.battleRoundId, {
+          subjectType: 'player',
+          subjectId: submission.userId,
+          submissionId: submission.id,
+          score,
+          submittedAt: submission.createdAt.toISOString()
+        });
+      } catch (error) {
+        this.logger.error('Impossible d’enregistrer le résultat de manche', error as Error);
       }
     }
 

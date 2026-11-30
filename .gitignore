@@ -167,3 +167,10 @@ blob-report/
 infra/secrets/
 infra/certs/
 backups/
+
+# Fichiers système et outils locaux (audit 2026-11-29)
+.DS_Store
+Thumbs.db
+desktop.ini
+.embold/
+*.egg-info/

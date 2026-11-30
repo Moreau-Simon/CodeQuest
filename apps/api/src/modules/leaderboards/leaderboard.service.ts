@@ -32,6 +32,8 @@ export interface LeaderboardQueryInput {
   limit?: number;
   subjectType?: SubjectType;
   viewerId?: string;
+  /** Filtre « amis » (spéc. §4.3) : l'appelant et les joueurs qu'il suit. */
+  friendsOf?: string;
 }
 
 export interface LeaderboardResult {
@@ -123,6 +125,15 @@ export class LeaderboardService {
 
     if (window.empty) {
       return this.result(target, period, [], null, null);
+    }
+
+    if (input.friendsOf && subjectType === 'player') {
+      // Classement relatif au cercle d'amis, calculé depuis PostgreSQL.
+      const circle = new Set(await this.friendCircle(input.friendsOf));
+      const rows = (await this.aggregate(target, window)).filter((row) =>
+        circle.has(row.subject_id)
+      );
+      return this.pageFromRows(target, period, this.rank(rows), offset, limit, input.viewerId);
     }
 
     if (period !== 'all') {
@@ -602,6 +613,14 @@ export class LeaderboardService {
   // -------------------------------------------------------------------------
   // Interne — pagination, saisons, miroir
   // -------------------------------------------------------------------------
+
+  private async friendCircle(userId: string): Promise<string[]> {
+    const rows = await this.prisma.friendship.findMany({
+      where: { userId },
+      select: { friendId: true }
+    });
+    return [userId, ...rows.map((row) => row.friendId)];
+  }
 
   private rank(rows: AggregatedRow[]): RankedRow[] {
     return [...rows]

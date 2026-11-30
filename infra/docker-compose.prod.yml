@@ -154,7 +154,15 @@ services:
       AES_KEY_BASE64_FILE: /run/secrets/aes_key_base64
       RESULTS_QUEUE: submissions-results
       DLQ: submissions-dlq
+      # gVisor obligatoire en production (refus de démarrer sinon).
+      RUNNER_RUNTIME: runsc
     secrets: [aes_key_base64]
+    # Hôte dédié aux runners (spéc. §8) avec gVisor installé et déclaré dans
+    # /etc/docker/daemon.json ; DOCKER_GID = groupe propriétaire du socket.
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - '${DOCKER_GID:?DOCKER_GID requis (groupe du socket Docker)}'
     tmpfs: [/tmp]
     healthcheck:
       test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:9464/metrics']

@@ -113,3 +113,51 @@ describe('classements (T100)', () => {
     );
   });
 });
+
+describe('filtre « amis » (audit 2026-11-29)', () => {
+  it('filtre le classement sur les amis et permet d’en ajouter', async () => {
+    const { useSessionStore } = await import('../../stores/session');
+    useSessionStore.setState({
+      status: 'authenticated',
+      user: {
+        id: 'p2',
+        pseudonym: 'bob',
+        email: 'bob@example.com',
+        emailVerified: true,
+        level: 1,
+        xp: 0,
+        avatarUrl: null,
+        preferredLanguage: 'python',
+        preferences: {},
+        badges: []
+      }
+    });
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/v1/me/friends' && init?.method === 'POST') {
+        return Promise.resolve(
+          jsonResponse({ userId: 'p1', pseudonym: 'alice', since: '2026-11-30T10:00:00.000Z' }, 201)
+        );
+      }
+      if (url === '/api/v1/me/friends') return Promise.resolve(jsonResponse([]));
+      return Promise.resolve(jsonResponse(board));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderPage();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Mes amis uniquement' }));
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([url]) => String(url).includes('filter=friends'))).toBe(true)
+    );
+
+    fireEvent.change(await screen.findByLabelText('Pseudo à ajouter'), { target: { value: 'alice' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }));
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) => url === '/api/v1/me/friends' && init?.method === 'POST'
+        )
+      ).toBe(true)
+    );
+    useSessionStore.setState({ status: 'unauthenticated', user: null });
+  });
+});

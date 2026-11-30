@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { io } from 'socket.io-client';
 import { t } from '../../i18n';
 import { Skeleton } from '../../components/ui';
+import { ApiError } from '../../services/api-client';
+import { selectIsAuthenticated, useSessionStore } from '../../stores/session';
 import {
+  addFriend,
   getEventLeaderboard,
+  getFriends,
+  removeFriend,
   getPlayerLeaderboard,
   getTeamLeaderboard,
   type LeaderboardEntry,
@@ -30,6 +35,83 @@ function formatScore(score: number): string {
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(
     new Date(value)
+  );
+}
+
+/** Gestion de la liste d'amis utilisée par le filtre « amis » (spéc. §4.3). */
+function FriendsPanel(): JSX.Element {
+  const queryClient = useQueryClient();
+  const [pseudonym, setPseudonym] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const friends = useQuery({ queryKey: ['friends'], queryFn: ({ signal }) => getFriends(signal) });
+  const refresh = async (): Promise<void> => {
+    await queryClient.invalidateQueries({ queryKey: ['friends'] });
+    await queryClient.invalidateQueries({ queryKey: ['leaderboard'] });
+  };
+  const add = useMutation({
+    mutationFn: () => addFriend(pseudonym.trim()),
+    onSuccess: async () => {
+      setPseudonym('');
+      setError(null);
+      await refresh();
+    },
+    onError: (cause) => setError(cause instanceof ApiError ? cause.message : t('common.error'))
+  });
+  const remove = useMutation({ mutationFn: removeFriend, onSuccess: refresh });
+
+  return (
+    <section aria-label={t('leaderboard.friends.title')} className="rounded-xl border border-elevated p-4">
+      <h2 className="text-lg font-semibold">{t('leaderboard.friends.title')}</h2>
+      <form
+        className="mt-2 flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (pseudonym.trim().length >= 3) add.mutate();
+        }}
+      >
+        <label className="flex flex-col gap-1 text-sm">
+          {t('leaderboard.friends.pseudonym')}
+          <input
+            className="min-h-11 w-56 rounded-xl border border-elevated bg-surface px-3 py-2 text-ink"
+            value={pseudonym}
+            onChange={(event) => setPseudonym(event.target.value)}
+            maxLength={20}
+          />
+        </label>
+        <button
+          type="submit"
+          className="min-h-11 rounded-xl bg-primary px-4 py-2 font-semibold text-surface"
+          disabled={add.isPending}
+        >
+          {t('leaderboard.friends.add')}
+        </button>
+      </form>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {error}
+        </p>
+      )}
+      {friends.data && friends.data.length === 0 && (
+        <p className="mt-2 text-sm text-muted">{t('leaderboard.friends.empty')}</p>
+      )}
+      {friends.data && friends.data.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-2">
+          {friends.data.map((friend) => (
+            <li key={friend.userId} className="flex items-center gap-2 rounded-lg border border-elevated px-2 py-1">
+              <span>{friend.pseudonym}</span>
+              <button
+                type="button"
+                className="min-h-11 px-2 text-sm text-danger"
+                aria-label={t('leaderboard.friends.remove', { name: friend.pseudonym })}
+                onClick={() => remove.mutate(friend.userId)}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -88,6 +170,9 @@ export function LeaderboardPage(): JSX.Element {
   const [scopeId, setScopeId] = useState('');
   const [eventId, setEventId] = useState('');
   const [appliedEventId, setAppliedEventId] = useState('');
+  const authenticated = useSessionStore(selectIsAuthenticated);
+  const [friendsOnly, setFriendsOnly] = useState(false);
+  const friendsFilter = tab === 'players' && authenticated && friendsOnly;
 
   const needsScopeId = tab === 'players' && scope !== 'global';
   const scopeReady = !needsScopeId || UUID_PATTERN.test(scopeId);
@@ -95,8 +180,11 @@ export function LeaderboardPage(): JSX.Element {
   const enabled = scopeReady && eventReady;
 
   const queryKey = useMemo(
-    () => ['leaderboard', { tab, period, scope, scopeId: needsScopeId ? scopeId : '', eventId }],
-    [tab, period, scope, scopeId, needsScopeId, eventId]
+    () => [
+      'leaderboard',
+      { tab, period, scope, scopeId: needsScopeId ? scopeId : '', eventId, friendsFilter }
+    ],
+    [tab, period, scope, scopeId, needsScopeId, eventId, friendsFilter]
   );
 
   const leaderboard = useQuery<LeaderboardResult>({
@@ -109,7 +197,8 @@ export function LeaderboardPage(): JSX.Element {
         {
           scope,
           scopeId: needsScopeId ? scopeId : undefined,
-          period
+          period,
+          filter: friendsFilter ? 'friends' : undefined
         },
         signal
       );
@@ -222,6 +311,17 @@ export function LeaderboardPage(): JSX.Element {
           </form>
         )}
 
+        {tab === 'players' && authenticated && (
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={friendsOnly}
+              onChange={(event) => setFriendsOnly(event.target.checked)}
+            />
+            {t('leaderboard.friends.only')}
+          </label>
+        )}
+
         <label className="flex flex-col gap-1 text-sm">
           {t('leaderboard.period')}
           <select
@@ -237,6 +337,8 @@ export function LeaderboardPage(): JSX.Element {
           </select>
         </label>
       </div>
+
+      {friendsFilter && <FriendsPanel />}
 
       {!scopeReady && <p className="text-sm text-muted">{t('leaderboard.scopeIdHint')}</p>}
 

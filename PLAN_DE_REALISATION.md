@@ -43,7 +43,6 @@ projet-codequest/
 ├── services/
 │   ├── runner/                   # Moteur d'exécution sandboxé (gVisor / Firecracker / Isolate)
 │   │   ├── src/                  # Consommateur de file de jobs (BullMQ/Redis)
-│   │   ├── runtimes/             # Images minimales d'exécution (Python, Node.js)
 │   │   └── Dockerfile
 │   └── assets/                   # Microservice Python de génération d'épreuves dynamiques
 │       ├── generator/            # Génération par seed (Pillow, qrcode, stegano)

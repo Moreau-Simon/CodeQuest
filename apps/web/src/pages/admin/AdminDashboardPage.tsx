@@ -45,6 +45,12 @@ export function AdminDashboardPage(): JSX.Element {
             {t('admin.newChallenge')}
           </Link>
           <Link
+            to="/admin/content"
+            className="rounded-lg bg-elevated px-4 py-2 font-medium transition hover:brightness-110"
+          >
+            {t('admin.contentNav')}
+          </Link>
+          <Link
             to="/admin/users"
             className="rounded-lg bg-elevated px-4 py-2 font-medium transition hover:brightness-110"
           >

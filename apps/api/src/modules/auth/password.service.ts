@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import argon2 from 'argon2';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 /**
@@ -7,8 +8,10 @@ import { readFileSync } from 'node:fs';
  *
  * La liste complète peut être fournie hors dépôt via
  * `COMPROMISED_PASSWORDS_FILE` (un mot de passe par ligne) ; le fichier est
- * rechargé paresseusement. Finding U2 : la source de production (jeu de
- * données « breached passwords ») reste à brancher sur l'infrastructure.
+ * rechargé paresseusement. En complément, `HIBP_ENABLED=true` interroge
+ * l'API « Pwned Passwords » de Have I Been Pwned par k-anonymat : seuls les 5
+ * premiers caractères du SHA-1 quittent le serveur, jamais le mot de passe.
+ * En cas d'indisponibilité de l'API, la vérification locale reste appliquée.
  */
 const EMBEDDED_COMPROMISED = [
   '123456789012',
@@ -32,9 +35,14 @@ export const ARGON2_OPTIONS = {
   parallelism: 1
 } as const;
 
+const HIBP_RANGE_URL = 'https://api.pwnedpasswords.com/range/';
+const HIBP_TIMEOUT_MS = 2_000;
+
 @Injectable()
 export class PasswordService {
+  private readonly logger = new Logger(PasswordService.name);
   private compromised?: ReadonlySet<string>;
+  private dummyHash?: Promise<string>;
 
   async hash(password: string): Promise<string> {
     return argon2.hash(password, ARGON2_OPTIONS);
@@ -49,9 +57,43 @@ export class PasswordService {
     }
   }
 
-  /** Vrai si le mot de passe figure dans la liste des mots de passe compromis. */
-  isCompromised(password: string): boolean {
-    return this.loadCompromised().has(password.toLowerCase());
+  /**
+   * Vérification factice (identifiant inconnu) : même coût Argon2id qu'un
+   * compte réel, résultat toujours faux.
+   */
+  async verifyAgainstDummy(password: string): Promise<false> {
+    this.dummyHash ??= this.hash('codequest-dummy-password-for-timing');
+    await this.verify(await this.dummyHash, password);
+    return false;
+  }
+
+  /** Vrai si le mot de passe figure dans la liste locale ou dans Pwned Passwords. */
+  async isCompromised(password: string): Promise<boolean> {
+    if (this.loadCompromised().has(password.toLowerCase())) return true;
+    if (process.env.HIBP_ENABLED !== 'true') return false;
+    return this.isPwned(password);
+  }
+
+  /** Requête k-anonymat : `GET /range/<5 premiers caractères du SHA-1>`. */
+  private async isPwned(password: string): Promise<boolean> {
+    const digest = createHash('sha1').update(password, 'utf8').digest('hex').toUpperCase();
+    const prefix = digest.slice(0, 5);
+    const suffix = digest.slice(5);
+    try {
+      const response = await fetch(`${HIBP_RANGE_URL}${prefix}`, {
+        headers: { 'Add-Padding': 'true', 'User-Agent': 'CodeQuest-password-check' },
+        signal: AbortSignal.timeout(HIBP_TIMEOUT_MS)
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const body = await response.text();
+      return body.split(/\r?\n/).some((line) => {
+        const [hash, count] = line.trim().split(':');
+        return hash === suffix && Number(count) > 0;
+      });
+    } catch (error) {
+      this.logger.warn(`Pwned Passwords indisponible, vérification locale seule : ${String(error)}`);
+      return false;
+    }
   }
 
   private loadCompromised(): ReadonlySet<string> {

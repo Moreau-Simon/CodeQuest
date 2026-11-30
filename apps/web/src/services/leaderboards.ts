@@ -27,6 +27,26 @@ export interface LeaderboardFilters {
   period?: LeaderboardPeriod;
   cursor?: string;
   limit?: number;
+  /** `friends` : classement restreint à l'appelant et à ses amis. */
+  filter?: 'friends';
+}
+
+export interface Friend {
+  userId: string;
+  pseudonym: string;
+  since: string;
+}
+
+export function getFriends(signal?: AbortSignal): Promise<Friend[]> {
+  return api.get<Friend[]>('/me/friends', { signal });
+}
+
+export function addFriend(pseudonym: string): Promise<Friend> {
+  return api.post<Friend>('/me/friends', { pseudonym });
+}
+
+export function removeFriend(userId: string): Promise<void> {
+  return api.delete<void>(`/me/friends/${encodeURIComponent(userId)}`);
 }
 
 function queryString(filters: LeaderboardFilters): string {

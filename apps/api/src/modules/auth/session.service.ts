@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { Clock } from '../../common/clock';
 import { signAccessToken } from '../../common/auth/access-token';
 import { uuidv7 } from '../../common/uuid';
-import { env } from '../../config/env';
+import { accessTokenSecret, env } from '../../config/env';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../../redis/redis.module';
 import { REALTIME_REVOKE_CHANNEL } from '../../realtime/realtime.constants';
@@ -125,12 +125,15 @@ export class SessionService {
     const nextToken = generateOpaqueToken();
     const nextId = uuidv7(now.getTime());
 
-    await this.prisma.$transaction([
-      this.prisma.session.update({
-        where: { id: current.id },
+    // Rotation atomique : seul le premier rafraîchissement concurrent consomme
+    // le jeton ; tout autre usage du même jeton est une réutilisation.
+    const rotated = await this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.session.updateMany({
+        where: { id: current.id, revokedAt: null },
         data: { revokedAt: now, revokedReason: 'rotated' }
-      }),
-      this.prisma.session.create({
+      });
+      if (consumed.count !== 1) return false;
+      await tx.session.create({
         data: {
           id: nextId,
           userId: current.userId,
@@ -142,8 +145,13 @@ export class SessionService {
           lastUsedAt: now,
           expiresAt
         }
-      })
-    ]);
+      });
+      return true;
+    });
+    if (!rotated) {
+      await this.revokeFamily(current.tokenFamilyId, 'token_reuse');
+      throw this.invalidToken();
+    }
 
     return this.issue(current.userId, nextId, nextToken, expiresAt);
   }
@@ -232,7 +240,7 @@ export class SessionService {
       sessionId,
       accessToken: signAccessToken(
         { userId, sessionId },
-        env.SESSION_SECRET,
+        accessTokenSecret(),
         env.JWT_ACCESS_TTL_SECONDS
       ),
       refreshToken,

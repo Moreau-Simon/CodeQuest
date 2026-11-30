@@ -12,7 +12,10 @@ export interface BattleLiveState {
   connected: boolean;
   active: { roundNumber: number; challengeId: string; endsAt: string } | null;
   warningMs: number | null;
-  closed: { roundNumber: number; results: Array<{ subjectId: string; score: number }> } | null;
+  closed: {
+    roundNumber: number;
+    results: Array<{ subjectId: string; displayName: string; score: number }>;
+  } | null;
   eliminated: { subjectId: string; roundNumber: number; remaining: number } | null;
   winner: { subjectId: string; displayName: string } | null;
 }
@@ -70,8 +73,11 @@ export function useBattleRoyale(eventId: string, selfId: string | null): BattleL
     socket.on('round.closed', (payload: unknown) => {
       const data = dataOf(payload);
       const results = Array.isArray(data.results)
-        ? (data.results as Array<{ subjectId?: unknown; score?: unknown }>).map((result) => ({
+        ? (
+            data.results as Array<{ subjectId?: unknown; displayName?: unknown; score?: unknown }>
+          ).map((result) => ({
             subjectId: String(result.subjectId ?? ''),
+            displayName: String(result.displayName ?? result.subjectId ?? ''),
             score: Number(result.score ?? 0)
           }))
         : [];

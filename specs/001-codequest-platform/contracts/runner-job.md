@@ -74,7 +74,7 @@ jamais les tests en clair ni la solution de référence.
   "failure": null,
   "sandbox": {
     "runtime": "gvisor",
-    "image": "codequest/py312-runner:1.4.0",
+    "image": "python:3.12-slim@sha256:5e2bdb1b…",
     "exitCode": 0,
     "oomKilled": false,
     "seccompViolations": 0,
@@ -119,8 +119,11 @@ base). Elle applique :
 
 ```text
 perf_ratio = clamp((t_max - t_median) / (t_max - t_opt), 0, 1)
-score      = base_points * (tests_passed / tests_total) + perf_max * perf_ratio
+score      = 0                                     si tests_passed < tests_total (FR-029)
+score      = base_points + perf_max * perf_ratio   sinon
 ```
+
+Un nouveau score ne remplace le meilleur score que s'il le dépasse de plus de 5 % (FR-032).
 
 puis valide la borne `0 ≤ score ≤ base_points + perf_max` avant persistance. Cette unicité de
 responsabilité garantit qu'une seule implémentation de la formule existe et que les golden tests
@@ -130,16 +133,18 @@ couvrent effectivement le code de production (principe III).
 
 | Mesure | Valeur |
 |---|---|
-| Runtime | gVisor `runsc` |
+| Runtime | gVisor `runsc` (obligatoire en production) ; `runc` toléré en développement |
 | Réseau | `--network=none` |
-| Système de fichiers | racine en lecture seule ; `tmpfs` `/tmp` de 64 Mio ; répertoire de travail jetable |
-| Utilisateur | UID/GID non privilégié (10001), `no-new-privileges` |
-| Capacités | `--cap-drop=ALL` |
+| Système de fichiers | racine en lecture seule ; `tmpfs` `/tmp` de 64 Mio ; **aucun montage** : code et entrées arrivent par stdin |
+| Sorties attendues | **jamais** transmises au conteneur ; le runner compare les empreintes SHA-256 renvoyées |
+| Utilisateur | superviseur UID 10001 (après démarrage), code joueur UID 10002, `no-new-privileges` |
+| Capacités | `--cap-drop=ALL` puis `SETUID`/`SETGID` seuls, consommées par le superviseur |
+| Temps CPU | `getrusage(RUSAGE_CHILDREN)` (Python) / `cutime+cstime` (Node) du processus joueur |
 | Seccomp | profil `infra/seccomp/runner.json` (liste blanche) |
 | cgroups v2 | `cpu.max`, `memory.max`, `pids.max`, `io.max` |
 | Sortie | stdout/stderr tronqués à 1 Mio, jamais renvoyés bruts au joueur |
 | Durée de vie | conteneur supprimé immédiatement après le run ; aucun volume partagé |
-| Images | `codequest/py312-runner` et `codequest/node20-runner`, épinglées par digest |
+| Images | `python:3.12-slim` et `node:20-slim` officielles, épinglées par digest ; un superviseur injecté (`python -c` / `node -e`) isole le code joueur sous l'UID 10002 |
 
 Toute tentative d'ouverture de socket, de montage, de `ptrace`, ou tout binaire absent de la liste
 blanche produit `status = rejected` avec `seccompViolations > 0` et une entrée d'audit (FR-036).

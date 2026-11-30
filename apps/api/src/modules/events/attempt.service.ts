@@ -91,9 +91,19 @@ export class AttemptService {
 
   /**
    * Porte de soumission d'un événement : essai explicitement démarré, fenêtre
-   * ouverte, et une seule soumission par participant (FR-062, FR-065).
+   * ouverte, et une seule soumission par participant **et par défi** (FR-062,
+   * FR-065) — un événement peut être une série de défis. Pour une battle
+   * royale, la soumission est rattachée à la manche ouverte (un essai par
+   * manche, spéc. §4.11).
+   *
+   * Cette vérification donne un message clair ; l'unicité est garantie en base
+   * par des index uniques partiels (migration `audit_event_single_attempt`).
    */
-  async assertCanSubmit(eventId: string, userId: string): Promise<void> {
+  async assertCanSubmit(
+    eventId: string,
+    userId: string,
+    challengeId: string
+  ): Promise<{ battleRoundId: string | null; linked: boolean }> {
     const event = await this.prisma.event.findUnique({ where: { id: eventId } });
     if (!event) {
       throw new NotFoundException({ code: 'EVENT_NOT_FOUND', message: 'Événement introuvable' });
@@ -122,13 +132,51 @@ export class AttemptService {
       });
     }
 
-    const submissions = await this.prisma.submission.count({ where: { eventId, userId } });
+    if (event.type === 'battle_royale') {
+      const now = this.clock.now();
+      const round = await this.prisma.battleRound.findFirst({
+        where: {
+          eventId,
+          status: { in: ['scheduled', 'open'] },
+          startsAt: { lte: now },
+          endsAt: { gt: now }
+        },
+        orderBy: { roundNumber: 'desc' }
+      });
+      if (!round) {
+        throw new ConflictException({
+          code: 'ROUND_NOT_OPEN',
+          message: 'Aucune manche n’est ouverte pour le moment'
+        });
+      }
+      if (round.challengeId !== challengeId) {
+        throw new ForbiddenException({
+          code: 'ROUND_CHALLENGE_MISMATCH',
+          message: 'Ce défi n’est pas celui de la manche en cours'
+        });
+      }
+      const already = await this.prisma.submission.count({
+        where: { battleRoundId: round.id, userId }
+      });
+      if (already > 0) {
+        throw new ConflictException({
+          code: 'EVENT_ATTEMPT_ALREADY_USED',
+          message: 'Une seule soumission est autorisée par manche'
+        });
+      }
+      return { battleRoundId: round.id, linked: true };
+    }
+
+    const submissions = await this.prisma.submission.count({
+      where: { eventId, userId, challengeId, battleRoundId: null }
+    });
     if (submissions > 0) {
       throw new ConflictException({
         code: 'EVENT_ATTEMPT_ALREADY_USED',
-        message: 'Une seule soumission est autorisée par événement'
+        message: 'Une seule soumission est autorisée par défi de l’événement'
       });
     }
+    return { battleRoundId: null, linked: false };
   }
 
   /**

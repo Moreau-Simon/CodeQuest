@@ -108,6 +108,9 @@ export function ChallengePage(): JSX.Element {
   const { challengeId = '' } = useParams<{ challengeId: string }>();
   const [searchParams] = useSearchParams();
   const teamId = searchParams.get('teamId') ?? undefined;
+  // Spéc. §4.4/§4.11 : arrivée depuis un événement ou une arène de battle
+  // royale — la soumission consomme l'essai unique de l'événement.
+  const eventId = searchParams.get('eventId') ?? undefined;
   const authenticated = useSessionStore(selectIsAuthenticated);
   const user = useSessionStore((state) => state.user);
 
@@ -146,7 +149,7 @@ export function ChallengePage(): JSX.Element {
     mutationFn: () =>
       submitSolution(
         challengeId,
-        { language, code: collaborative.doc ? collaborative.text : code, teamId },
+        { language, code: collaborative.doc ? collaborative.text : code, teamId, eventId },
         crypto.randomUUID()
       ),
     onSuccess: (submission) => {
@@ -250,7 +253,13 @@ export function ChallengePage(): JSX.Element {
         </dl>
       </section>
 
-      {EXPLORATORY.has(challenge.type) && challenge.hints.length > 0 ? (
+      {eventId ? (
+        <p role="note" className="mt-4 rounded-md border border-warning p-3 text-sm font-medium">
+          {t('challenge.eventAttempt')}
+        </p>
+      ) : null}
+
+      {!eventId && EXPLORATORY.has(challenge.type) && challenge.hints.length > 0 ? (
         <section
           aria-label={t('challenge.hintsTitle')}
           className="flex flex-col gap-2 rounded-xl border border-line p-4"

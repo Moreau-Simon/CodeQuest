@@ -89,7 +89,7 @@ export class UsersService {
   /** Export RGPD : uniquement les données personnelles, jamais de secrets. */
   async export(userId: string): Promise<Record<string, unknown>> {
     const user = await this.load(userId);
-    const [sessions, roles, audit] = await Promise.all([
+    const [sessions, roles, audit, friends] = await Promise.all([
       this.prisma.session.findMany({
         where: { userId },
         select: {
@@ -113,6 +113,10 @@ export class UsersService {
         select: { action: true, metadata: true, createdAt: true },
         orderBy: { createdAt: 'desc' },
         take: 1_000
+      }),
+      this.prisma.friendship.findMany({
+        where: { userId },
+        select: { createdAt: true, friend: { select: { pseudonym: true } } }
       })
     ]);
 
@@ -132,6 +136,7 @@ export class UsersService {
       createdAt: user.createdAt,
       roles: roles.map((entry) => ({ role: entry.role.key, grantedAt: entry.createdAt })),
       sessions: sessions.map((session) => ({ ...session })),
+      friends: friends.map((entry) => ({ pseudonym: entry.friend.pseudonym, since: entry.createdAt })),
       audit: audit.map((entry) => ({
         action: entry.action,
         metadata: entry.metadata,

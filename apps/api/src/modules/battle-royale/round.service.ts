@@ -27,6 +27,8 @@ export interface RoundView {
 
 export interface RoundResultView {
   subjectId: string;
+  /** Pseudo affiché (« Joueur supprimé » pour un compte effacé). */
+  displayName: string;
   score: number;
   eliminated: boolean;
 }
@@ -128,14 +130,29 @@ export class RoundService {
       orderBy: { roundNumber: 'asc' },
       include: { results: { orderBy: { subjectId: 'asc' } } }
     });
+    const names = await this.displayNames(
+      rounds.flatMap((round) => round.results.map((result) => result.subjectId))
+    );
     return rounds.map((round) => ({
       ...this.toView(round),
       results: round.results.map((result) => ({
         subjectId: result.subjectId,
+        displayName: names.get(result.subjectId) ?? 'Joueur supprimé',
         score: result.score?.toNumber() ?? 0,
         eliminated: result.eliminated
       }))
     }));
+  }
+
+  /** Pseudos des sujets (joueurs) ; les comptes supprimés restent anonymes. */
+  private async displayNames(ids: readonly string[]): Promise<Map<string, string>> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Map();
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: unique }, deletedAt: null },
+      select: { id: true, pseudonym: true }
+    });
+    return new Map(users.map((user) => [user.id, user.pseudonym]));
   }
 
   /** Ouvre les manches dont l'échéance de début est atteinte. */
@@ -253,14 +270,27 @@ export class RoundService {
 
       const event = await this.prisma.event.findUniqueOrThrow({ where: { id: round.eventId } });
       const results = await this.prisma.roundResult.findMany({ where: { roundId: round.id } });
-      const candidates: EliminationCandidate[] = results
-        .filter((result) => result.score !== null && result.submittedAt !== null)
-        .map((result) => ({
-          subjectType: result.subjectType === 'team' ? 'team' : 'player',
-          subjectId: result.subjectId,
-          score: result.score!.toNumber(),
-          submittedAt: result.submittedAt!.toISOString()
-        }));
+      const scored = new Map(
+        results
+          .filter((result) => result.score !== null && result.submittedAt !== null)
+          .map((result) => [`${result.subjectType}:${result.subjectId}`, result])
+      );
+      // Spéc. §4.11 : un participant encore en vie qui n'a rien soumis (ou
+      // s'est déconnecté) obtient 0 et compte comme la soumission la plus
+      // tardive : la déconnexion ne met jamais la manche en pause.
+      const alive = await this.prisma.eventParticipant.findMany({
+        where: { eventId: round.eventId, eliminatedAt: null },
+        select: { subjectType: true, subjectId: true }
+      });
+      const candidates: EliminationCandidate[] = alive.map((participant) => {
+        const result = scored.get(`${participant.subjectType}:${participant.subjectId}`);
+        return {
+          subjectType: participant.subjectType === 'team' ? 'team' : 'player',
+          subjectId: participant.subjectId,
+          score: result ? result.score!.toNumber() : 0,
+          submittedAt: (result?.submittedAt ?? round.endsAt).toISOString()
+        };
+      });
 
       const activeBefore = await this.prisma.eventParticipant.count({
         where: { eventId: round.eventId, eliminatedAt: null }
@@ -296,10 +326,12 @@ export class RoundService {
       }
       summary.remaining = remaining;
 
+      const names = await this.displayNames(results.map((result) => result.subjectId));
       this.gateway.closed(round.eventId, {
         roundNumber: round.roundNumber,
         results: results.map((result) => ({
           subjectId: result.subjectId,
+          displayName: names.get(result.subjectId) ?? 'Joueur supprimé',
           score: result.score?.toNumber() ?? 0
         }))
       });
