@@ -796,7 +796,6 @@ refuse le pull anonyme (même pour les tags 2024–2025) et `ghcr.io/minio/minio
   part, donc sur un MinIO neuf `/health/ready` reste `minio: down` (`NotFound`) tant que les buckets ne sont
   pas créés. La session de correction, partie de `main`, a aussi vu l'image API planter au démarrage
   (`Prisma.validator is not a function`) : déjà corrigé sur `fix/ecarts` par l'écart B-5 (§ 15).
-<<<<<<< HEAD
 
 ## 18. Dossier `.claude/` retiré du dépôt (30 novembre 2026)
 
@@ -808,5 +807,3 @@ refuse le pull anonyme (même pour les tags 2024–2025) et `ghcr.io/minio/minio
   restent visibles dans l'historique des commits déjà poussés (PR #29) ; l'entrée de `.gitleaksignore`
   qui vise ce commit est conservée pour que le scan de l'historique reste vert.
 - `CLAUDE.md` le précise dans les règles non négociables.
-=======
->>>>>>> df93e1f62d6f9a14c96c31ef9d279d92ded85c67
