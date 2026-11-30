@@ -12,7 +12,8 @@ describe('évasion du bac à sable (T070)', () => {
   };
 
   it('coupe le réseau et monte le système de fichiers en lecture seule', () => {
-    const args = buildDockerArgs(job, 'cq-sub-1');
+    // Runtime explicite : le job CI d'évasion exporte RUNNER_RUNTIME=runc.
+    const args = buildDockerArgs(job, 'cq-sub-1', { runtime: 'runsc' });
     expect(args).toContain('--network=none');
     expect(args).toContain('--read-only');
     expect(args).toContain('--cap-drop=ALL');
@@ -26,6 +27,19 @@ describe('évasion du bac à sable (T070)', () => {
     ]);
     // Aucun montage : rien de l'hôte (ni les tests) n'est visible du conteneur.
     expect(args.some((arg) => arg.startsWith('--mount') || arg.startsWith('-v'))).toBe(false);
+  });
+
+  it('utilise gVisor par défaut et le runtime configuré sinon', () => {
+    const previous = process.env.RUNNER_RUNTIME;
+    try {
+      delete process.env.RUNNER_RUNTIME;
+      expect(buildDockerArgs(job, 'cq-sub-1')).toContain('--runtime=runsc');
+      process.env.RUNNER_RUNTIME = 'runc';
+      expect(buildDockerArgs(job, 'cq-sub-1')).toContain('--runtime=runc');
+    } finally {
+      if (previous === undefined) delete process.env.RUNNER_RUNTIME;
+      else process.env.RUNNER_RUNTIME = previous;
+    }
   });
 
   it('n’envoie jamais les sorties attendues dans le conteneur', () => {

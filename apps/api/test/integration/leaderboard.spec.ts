@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { createTestApp, type TestApp } from '../helpers/app';
+import { FrozenClock } from '../helpers/clock';
 import { startTestInfrastructure, type TestInfrastructure } from '../helpers/db';
 import {
   seedChallenge,
@@ -43,7 +44,12 @@ describe('classements — ordre, départage et filtres (T091)', () => {
 
   const players: Record<string, string> = {};
 
-  const now = Date.now();
+  // Horloge figée un mercredi midi (UTC) : les fenêtres « semaine » (depuis le
+  // lundi 00:00 UTC) et « mois » contiennent toujours les scores des dernières
+  // heures, quel que soit le jour où la CI s'exécute (le test échouait le lundi
+  // juste après minuit et le 1er du mois).
+  const NOW = new Date('2026-11-18T12:00:00.000Z');
+  const now = NOW.getTime();
   const minutesAgo = (minutes: number): Date => new Date(now - minutes * 60_000);
 
   async function createUser(pseudonym: string): Promise<string> {
@@ -54,7 +60,7 @@ describe('classements — ordre, départage et filtres (T091)', () => {
 
   beforeAll(async () => {
     infra = await startTestInfrastructure();
-    api = await createTestApp(infra);
+    api = await createTestApp(infra, { clock: new FrozenClock(NOW) });
     prisma = new PrismaClient({ datasources: { db: { url: infra.databaseUrl } } });
     await prisma.$connect();
 
