@@ -76,3 +76,95 @@ describe('apiRequest', () => {
     await expect(api.delete('/me/sessions')).resolves.toBeUndefined();
   });
 });
+
+describe('rafraîchissement de session (écart B-7)', () => {
+  const unauthorized = () =>
+    jsonResponse({ code: 'UNAUTHENTICATED', message: 'Session expirée' }, 401);
+
+  it('rafraîchit la session sur 401 puis rejoue la requête', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(unauthorized())
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(jsonResponse({ id: 'user-1' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(api.get<{ id: string }>('/me')).resolves.toEqual({ id: 'user-1' });
+
+    expect(fetchMock.mock.calls.map(([url, init]) => `${init.method} ${url}`)).toEqual([
+      'GET /api/v1/me',
+      'POST /api/v1/auth/refresh',
+      'GET /api/v1/me'
+    ]);
+    expect(fetchMock.mock.calls[1]![1]).toMatchObject({ credentials: 'include' });
+  });
+
+  it('partage un seul rafraîchissement entre requêtes expirées simultanément', async () => {
+    let refreshes = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (url: string) => {
+        if (url.endsWith('/auth/refresh')) {
+          refreshes += 1;
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          return new Response(null, { status: 204 });
+        }
+        return refreshes === 0 ? unauthorized() : jsonResponse({ url });
+      })
+    );
+
+    const results = await Promise.all([api.get('/me'), api.get('/me/wallet'), api.get('/shop')]);
+    expect(results).toHaveLength(3);
+    expect(refreshes).toBe(1);
+  });
+
+  it('renvoie le 401 d’origine si le rafraîchissement échoue, sans boucler', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(unauthorized())
+      .mockResolvedValueOnce(jsonResponse({ code: 'UNAUTHENTICATED', message: 'expirée' }, 401));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(api.get('/me')).rejects.toMatchObject({ status: 401, code: 'UNAUTHENTICATED' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('ne rejoue qu’une fois si la requête reste refusée après rafraîchissement', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(unauthorized())
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(unauthorized());
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(api.get('/me')).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it.each(['/auth/login', '/auth/refresh', '/auth/register', '/auth/reset-password'])(
+    'ne tente aucun rafraîchissement pour %s',
+    async (path) => {
+      const fetchMock = vi.fn().mockResolvedValue(unauthorized());
+      vi.stubGlobal('fetch', fetchMock);
+
+      await expect(api.post(path, {})).rejects.toMatchObject({ status: 401 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('permet la déconnexion après expiration du jeton d’accès', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(unauthorized())
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(api.post('/auth/logout', {})).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/v1/auth/logout',
+      '/api/v1/auth/refresh',
+      '/api/v1/auth/logout'
+    ]);
+  });
+});

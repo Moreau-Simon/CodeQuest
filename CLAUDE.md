@@ -28,6 +28,7 @@ Autorité : `.specify/memory/constitution.md` ; spec et contrats : `specs/001-co
 - Horloge figée dans les tests : un jour fixe (pas « maintenant »), figée après l'authentification et réinitialisée dans `beforeEach`
 - Pas de gVisor en local (Windows/macOS) : runner en `runc` via docker compose ou simulé ; les scénarios [Linux] se vérifient en CI
 - `monaco-editor` est épinglé en 0.55.1 (override pnpm) : ne pas le monter
+- pnpm 12 (`packageManager`, via `corepack`) n'exécute que les scripts d'installation listés dans `allowBuilds` (`pnpm-workspace.yaml`) : une nouvelle dépendance native s'y approuve avec `pnpm approve-builds <paquet>`
 
 # Workflow Git
 - Branches `feat/<sujet>`, `fix/<sujet>`, `docs/<sujet>` depuis `main` à jour (`git pull`)

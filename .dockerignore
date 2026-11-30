@@ -1,0 +1,25 @@
+# Contexte de build Docker (racine du monorepo).
+# Les dépendances sont installées dans l'image par pnpm : un `node_modules` local
+# (liens symboliques Windows ou macOS) écraserait celui de l'image à la copie
+# des sources. Secrets, historique Git et artefacts locaux n'ont rien à y faire.
+**/node_modules
+**/dist
+**/coverage
+**/.turbo
+**/test-results
+**/playwright-report
+**/blob-report
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+.git
+.env
+.env.*
+!.env.example
+infra/secrets
+infra/certs
+backups
+.claude
+.understand-anything
+.hallmark

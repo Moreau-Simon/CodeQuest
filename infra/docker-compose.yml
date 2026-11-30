@@ -33,18 +33,30 @@ services:
     networks: [backend]
 
   minio:
-    image: minio/minio:RELEASE.2024-09-13T20-26-02Z
-    command: ['server', '/data', '--console-address', ':9001']
+    # MinIO ne publie plus d'image publique (minio/minio supprimé de Docker Hub,
+    # quay.io/minio fermé au pull anonyme depuis 09/2026) : on prend le build
+    # Chainguard, maintenu et reconstruit à chaque correctif. Seul `latest` est
+    # gratuit, d'où l'épinglage par digest. Mise à jour :
+    #   docker pull cgr.dev/chainguard/minio:latest
+    #   docker image inspect cgr.dev/chainguard/minio:latest --format '{{index .RepoDigests 0}}'
+    # puis reporter le digest ici ET dans docker-compose.prod.yml.
+    # L'image tourne en non-root (65532) et MinIO refuse un /data possédé par root :
+    # les données vivent dans le sous-dossier /data/minio.
+    image: cgr.dev/chainguard/minio@sha256:fdbc0d5b977a24ad86a8525f49c6bec64fe869742f92b9009957e67f80729ae4 # MinIO RELEASE.2026-11-23T00-10-37Z
+    command: ['server', '/data/minio', '--console-address', ':9001']
     environment:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-codequest}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-codequest123}
+      # Healthcheck via `mc ready` (pas de curl dans l'image) ; config mc en /tmp.
+      MC_CONFIG_DIR: /tmp/.mc
+      MC_HOST_local: http://127.0.0.1:9000
     ports:
       - '9000:9000'
       - '9001:9001'
     volumes:
       - miniodata:/data
     healthcheck:
-      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/live']
+      test: ['CMD', 'mc', 'ready', 'local']
       interval: 10s
       timeout: 5s
       retries: 10

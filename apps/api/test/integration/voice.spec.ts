@@ -120,6 +120,29 @@ describe('Autorisation vocale (T228)', () => {
     expect(Number.isNaN(Date.parse(String(data.expiresAt)))).toBe(false);
   });
 
+  it('refuse un jeton vocal à un membre banni du chat (écart B-2)', async () => {
+    const banned = await connect(players[1]!);
+    const sanction = await prisma.chatSanction.create({
+      data: {
+        id: uuidv7(),
+        userId: players[1]!.id,
+        kind: 'ban',
+        reason: 'test',
+        // L'horloge de l'application est figée à NOW.
+        startsAt: new Date(NOW.getTime() - 60_000),
+        endsAt: new Date(NOW.getTime() + 3_600_000),
+        issuedBy: players[0]!.id
+      }
+    });
+    try {
+      expect(
+        await banned.emitWithAck('voice.join', { roomName: `channel:${fixture.teamId}` })
+      ).toEqual({ ok: false, code: 'CHAT_SANCTIONED' });
+    } finally {
+      await prisma.chatSanction.delete({ where: { id: sanction.id } });
+    }
+  });
+
   it('refuse un salon à un compte extérieur au canal', async () => {
     const outsider = await connect(players[3]!);
     expect(

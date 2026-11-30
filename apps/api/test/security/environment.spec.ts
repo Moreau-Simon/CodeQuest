@@ -7,9 +7,12 @@ const VALID = {
   PUBLIC_APP_URL: 'https://codequest.example',
   SESSION_SECRET: 'X7p!aK9mQ2vL8wR5tY1zN4cB6hJ0sF3dG',
   AES_KEY_BASE64: 'YT9iMmMzZDFlNGY1YTY3ODlhYmNkZWYwMTIzNDU2Nzg5',
+  MINIO_ACCESS_KEY: 'acces-minio-production',
   MINIO_SECRET_KEY: 's3cr3t-aleatoire-a-remplacer',
   ASSETS_SEED_KEY: 'seed-aleatoire-a-remplacer-0123456789',
+  LIVEKIT_API_KEY: 'APIk3yProduction',
   LIVEKIT_API_SECRET: 'livekit-secret-aleatoire',
+  SMTP_HOST: 'smtp.codequest.example',
   COOKIE_SECURE: true,
   VAPID_PRIVATE_KEY: 'private-key-aleatoire'
 };

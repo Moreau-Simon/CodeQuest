@@ -1,6 +1,7 @@
 import type { ChallengeDefinition, ChallengeTypeSeed, FamilyKey } from '../types';
 import { buggyCodeFor } from './buggy';
 import { solutionFor } from './cases';
+import { timingDefaultsFor } from '../../../../src/modules/challenges/challenge-timing';
 
 interface ChallengeInput {
   slug: string;
@@ -38,8 +39,7 @@ function define(input: ChallengeInput): ChallengeDefinition {
     hiddenCount: input.hiddenCount ?? DEFAULT_HIDDEN_COUNT,
     basePoints: 100 * input.difficulty,
     perfMax: 20 * input.difficulty,
-    tOptMs: 40 * input.difficulty,
-    tMaxMs: 1_000 * input.difficulty,
+    ...timingDefaultsFor(type, input.difficulty),
     isEventOnly: input.isEventOnly ?? false,
     isBossPhase: input.isBossPhase ?? false
   };

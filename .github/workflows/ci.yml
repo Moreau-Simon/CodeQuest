@@ -25,9 +25,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6.1.1
         with:
-          version: 9.12.0
+          version: 12.23.0
           run_install: false
 
       - name: Setup Node.js
@@ -76,9 +76,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6.1.1
         with:
-          version: 9.12.0
+          version: 12.23.0
           run_install: false
 
       - name: Setup Node.js
@@ -148,9 +148,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6.1.1
         with:
-          version: 9.12.0
+          version: 12.23.0
           run_install: false
 
       - name: Setup Node.js
@@ -201,9 +201,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6.1.1
         with:
-          version: 9.12.0
+          version: 12.23.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -305,9 +305,19 @@ jobs:
           host: ${{ secrets.STAGING_HOST }}
           username: ${{ secrets.STAGING_USER }}
           key: ${{ secrets.STAGING_SSH_KEY }}
+          # Écart B-6 : on déploie exactement les images de ce commit (tag
+          # `sha-<7>` publié par docker-builds), on applique les migrations avec
+          # le CLI Prisma embarqué dans l'image, puis on démarre la nouvelle
+          # version. `infra/.env` (hors dépôt) fournit SMTP_HOST et DOCKER_GID.
           script: |
+            set -eu
             cd /opt/codequest
             git fetch --depth 1 origin main && git reset --hard origin/main
-            docker compose -f infra/docker-compose.prod.yml pull
-            docker compose -f infra/docker-compose.prod.yml up -d --remove-orphans
-            docker compose -f infra/docker-compose.prod.yml exec -T api npx prisma migrate deploy
+            export CODEQUEST_IMAGE_TAG=sha-$(printf '%.7s' '${{ github.sha }}')
+            export CODEQUEST_IMAGE_OWNER=$(printf '%s' '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')
+            compose="docker compose -f infra/docker-compose.prod.yml"
+            $compose pull api web runner assets
+            $compose up -d --wait postgres redis
+            $compose run --rm --no-deps -w /app/apps/api --entrypoint sh api -c \
+              'DATABASE_URL="$(cat /run/secrets/database_url)" exec node node_modules/prisma/build/index.js migrate deploy'
+            $compose up -d --remove-orphans --wait
