@@ -174,3 +174,18 @@ Thumbs.db
 desktop.ini
 .embold/
 *.egg-info/
+
+# Éditeurs et IDE (réglages personnels)
+.vscode/
+.idea/
+*.swp
+*~
+
+# Claude Code : réglages et notes personnels (les skills et .claude/settings.json restent versionnés)
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
+
+# Sorties générées par les plugins Claude Code du projet
+.understand-anything/
+.hallmark/

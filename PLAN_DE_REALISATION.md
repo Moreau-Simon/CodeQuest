@@ -204,27 +204,33 @@ projet-codequest/
 
 ### Prérequis
 * Docker & Docker Compose (v2.20+)
-* Node.js 20 LTS & npm / pnpm
-* Python 3.11+ (pour le service assets)
+* Node.js 20 LTS & pnpm 9 (monorepo pnpm + Turborepo)
+* Python 3.12 & `uv` (pour le service assets)
 
 ### Instructions de lancement
+Mis à jour le 30 novembre 2026 d'après `specs/001-codequest-platform/quickstart.md`, qui fait foi.
 ```bash
-# 1. Cloner et configurer l'environnement
+# 1. Cloner et configurer l'environnement (aucune valeur réelle en dépôt)
 cp .env.example .env
 
 # 2. Démarrer les services d'infrastructure
-docker compose up -d postgres redis minio mailhog
+docker compose -f infra/docker-compose.yml up -d
 
 # 3. Installer les dépendances du monorepo
-npm install
+pnpm install
 
-# 4. Appliquer les migrations de base de données
-npm run db:migrate --workspace=apps/api
-npm run db:seed --workspace=apps/api
+# 4. Appliquer les migrations et le seed
+pnpm --filter @codequest/api prisma migrate deploy
+pnpm --filter @codequest/api prisma:seed
 
-# 5. Démarrer les applications en mode développement
-npm run dev
+# 5. Démarrer les applications en mode développement (front sur http://localhost:5173)
+pnpm dev
 ```
+
+### Outillage Claude Code (propre au projet)
+* `CLAUDE.md` à la racine, 24 skills dans `.claude/skills/` et les plugins Hallmark et Understand-Anything activés dans `.claude/settings.json` (détail dans `avancement.md` § 12).
+* Avant de dire « terminé » : `/portes-ci` ; pour une PR : `/preparer-pr` ; pour une fonctionnalité complète : `/livrer-fonctionnalite`.
+* Tout nouveau skill ou plugin tiers passe par `skill-inspector` avant installation, et reste en portée projet.
 
 ---
 

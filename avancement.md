@@ -4,9 +4,11 @@
 **Feature** : `001-codequest-platform` (spécification couvrant toute la plateforme, 5 phases / 17 histoires)
 **Statut global** : workflow Spec Kit terminé (`analyze` inclus). **Implémentation en cours** : Phase 0, Phase 1, Phase 2, **US1 (Phase 3)**, **US2 (Phase 4)**, **US3 (Phase 5)**, **US4 (Phase 6)**, **US5 (Phase 7)**, **US6 (Phase 8)**, **US7 (Phase 9)**, **US8 (Phase 10)**, **US9 (Phase 11)**, **US10 (Phase 12)**, **US11 (Phase 13)**, **US12 (Phase 14)**, **US13 (Phase 15)**, **US14 (Phase 16)**, **US15 (Phase 17)**, **US16 (Phase 18)** et **US17 (Phase 19)** terminées et vérifiées. Plateforme opérationnelle en environnement local (`pnpm dev` sur `http://localhost:5173`). Phase 20 (T262–T280) terminée, 280/280 tâches cochées.
 
-**Dernière mise à jour** : 28 novembre 2026 — **Phase 20 complète livrée en TDD** : tests d’abord (garde des cinq principes et du workflow SemVer, garde de nettoyage du code mort, garde d’alignement des contrats, garde de traçabilité du quickstart), puis livraison des lots E2E/perf/docs/final. T262–T264 (index Prisma, scripts k6, couverture métier ≥ 80 %) via **PR #22** fusionnée en `c5fb54b` ; T265–T267 et T273 (ZAP baseline 0 alerte nouvelle, campagne d’évasion 0 évasion, runbooks, manuel et guide, onboarding) via **PR #23** fusionnée en `b906357` ; T274–T278 (parcours E2E critiques et CI quatre navigateurs) via **PR #21** fusionnée en `b66a910`. Lot final : T268 (suppression de `ChallengesPage.tsx`, harmonisation `chat.admin.controller.ts`, zéro `TODO`), T269 (26 écarts de contrats audités, rapport `docs/operations/contract-alignment.md`, corrections code et contrats), T270 (`docs/operations/quickstart-validation.md`, S1–S15, écarts d’environnement consignés et quickstart aligné), T271 (constitution v1.0.0 versionnée), T272 (`scripts/release.cjs`, `.github/workflows/release.yml`, `CHANGELOG.md`) et T280 (`CODEOWNERS`, modèle de PR, règles appliquées aux fusions) → **280/280 tâches**. Vérifications locales : lint/typecheck/test/build rejoués, golden tests, `test:e2e` non-fuite SC-007, 9 tests runner, `prisma generate`, migrations + seed sur PostgreSQL neuf (5433), 23 tests pytest assets, a11y et E2E quatre navigateurs (CI PR #21). **Limite T280** : le jeton de `nairoddec` n’a pas le rôle admin (`push`/`triage` seulement) ; les réglages distants `required_status_checks`, `require_code_owner_review` et `delete_branch_on_merge` du ruleset `27202421` doivent être posés par `Moreau-Simon`. La consigne explicite de fusion en commit de merge prévaut sur la mention « squash merge » de T280.
+**Dernière mise à jour** : 30 novembre 2026 — **Lots post-Phase 20 et outillage Claude Code** : catalogue de contenu durable (PR #26, § 9), retrait du positionnement et visibilité boss/boutique (PR #27, § 10), correction des écarts de l'analyse de conformité à la spécification puis des 3 échecs CI associés (**PR #28** fusionnée sur `main` en `00b2365`, § 11) ; mise en place de l'outillage Claude Code propre au projet : `CLAUDE.md`, 24 skills dans `.claude/skills/` et 2 plugins en portée projet (§ 12).
 
-**Dernière mise à jour précédente** : 27 novembre 2026 — **Phase 19 / US17 complète livrée en TDD** : tests d'abord (T248 non-fuite de secrets, T249 en-têtes/cookies sécurisés, T250 similarité Jaccard sans sanction, T251 intégrité post-restauration, puis tests de configuration production, environnement, consentement RGPD, cohérence et job asynchrone), puis durcissement TLS 1.2+/HSTS/CSP (T252), `infra/docker-compose.prod.yml` (T253 : secrets Docker, réseaux segmentés, conteneurs non-root, healthchecks, `read_only`), garde-fous d'environnement + Gitleaks (T254), job de similarité asynchrone avec revue humaine obligatoire et migration `20261127170000_us17_privacy_anticheat` (T255), registre de consentement/export/rectification RGPD (T256), Prometheus + dashboards Grafana (T257), alertes file/5xx/sauvegarde (T258), sauvegardes quotidiennes et vérification de restauration (T259), métriques `ledger_balance_mismatch_total`/`leaderboard_drift_total` (T260) et quickstart S12–S14 (T261) → **262/280 tâches**. Branche dédiée `phase-19-us17` depuis `main` (`7947935`), livrée via **PR #19** (CI **10/10 verte**, approbation de `Moreau-Simon`) et fusionnée sur `main` en commit de merge `e08b82b`. Vérifications locales 27 nov. : `pnpm lint` ✅, `pnpm typecheck` ✅, `pnpm test` ✅ (**187 tests API / 37 suites + 92 tests web / 32 fichiers + 9 tests runner**), `pnpm build` ✅, `prisma generate` ✅, OpenAPI parse OK (**68 chemins / 49 schémas**), types web générés ✅, intégration Testcontainers (**35 suites / 161 tests**) ✅, suite Python assets (**23 tests**) ✅ et `quickstart.md` § S12–S14 vérifié ✅. La normalisation de similarité est structurelle et déterministe (sans dépendance native) ; aucun verdict n'est automatique.
+**Dernière mise à jour précédente** : 28 novembre 2026 — **Phase 20 complète livrée en TDD** : tests d’abord (garde des cinq principes et du workflow SemVer, garde de nettoyage du code mort, garde d’alignement des contrats, garde de traçabilité du quickstart), puis livraison des lots E2E/perf/docs/final. T262–T264 (index Prisma, scripts k6, couverture métier ≥ 80 %) via **PR #22** fusionnée en `c5fb54b` ; T265–T267 et T273 (ZAP baseline 0 alerte nouvelle, campagne d’évasion 0 évasion, runbooks, manuel et guide, onboarding) via **PR #23** fusionnée en `b906357` ; T274–T278 (parcours E2E critiques et CI quatre navigateurs) via **PR #21** fusionnée en `b66a910`. Lot final : T268 (suppression de `ChallengesPage.tsx`, harmonisation `chat.admin.controller.ts`, zéro `TODO`), T269 (26 écarts de contrats audités, rapport `docs/operations/contract-alignment.md`, corrections code et contrats), T270 (`docs/operations/quickstart-validation.md`, S1–S15, écarts d’environnement consignés et quickstart aligné), T271 (constitution v1.0.0 versionnée), T272 (`scripts/release.cjs`, `.github/workflows/release.yml`, `CHANGELOG.md`) et T280 (`CODEOWNERS`, modèle de PR, règles appliquées aux fusions) → **280/280 tâches**. Vérifications locales : lint/typecheck/test/build rejoués, golden tests, `test:e2e` non-fuite SC-007, 9 tests runner, `prisma generate`, migrations + seed sur PostgreSQL neuf (5433), 23 tests pytest assets, a11y et E2E quatre navigateurs (CI PR #21). **Limite T280** : le jeton de `nairoddec` n’a pas le rôle admin (`push`/`triage` seulement) ; les réglages distants `required_status_checks`, `require_code_owner_review` et `delete_branch_on_merge` du ruleset `27202421` doivent être posés par `Moreau-Simon`. La consigne explicite de fusion en commit de merge prévaut sur la mention « squash merge » de T280.
+
+**Mise à jour précédente** : 27 novembre 2026 — **Phase 19 / US17 complète livrée en TDD** : tests d'abord (T248 non-fuite de secrets, T249 en-têtes/cookies sécurisés, T250 similarité Jaccard sans sanction, T251 intégrité post-restauration, puis tests de configuration production, environnement, consentement RGPD, cohérence et job asynchrone), puis durcissement TLS 1.2+/HSTS/CSP (T252), `infra/docker-compose.prod.yml` (T253 : secrets Docker, réseaux segmentés, conteneurs non-root, healthchecks, `read_only`), garde-fous d'environnement + Gitleaks (T254), job de similarité asynchrone avec revue humaine obligatoire et migration `20261127170000_us17_privacy_anticheat` (T255), registre de consentement/export/rectification RGPD (T256), Prometheus + dashboards Grafana (T257), alertes file/5xx/sauvegarde (T258), sauvegardes quotidiennes et vérification de restauration (T259), métriques `ledger_balance_mismatch_total`/`leaderboard_drift_total` (T260) et quickstart S12–S14 (T261) → **262/280 tâches**. Branche dédiée `phase-19-us17` depuis `main` (`7947935`), livrée via **PR #19** (CI **10/10 verte**, approbation de `Moreau-Simon`) et fusionnée sur `main` en commit de merge `e08b82b`. Vérifications locales 27 nov. : `pnpm lint` ✅, `pnpm typecheck` ✅, `pnpm test` ✅ (**187 tests API / 37 suites + 92 tests web / 32 fichiers + 9 tests runner**), `pnpm build` ✅, `prisma generate` ✅, OpenAPI parse OK (**68 chemins / 49 schémas**), types web générés ✅, intégration Testcontainers (**35 suites / 161 tests**) ✅, suite Python assets (**23 tests**) ✅ et `quickstart.md` § S12–S14 vérifié ✅. La normalisation de similarité est structurelle et déterministe (sans dépendance native) ; aucun verdict n'est automatique.
 
 **Mise à jour précédente** : 27 novembre 2026 — **Phase 18 / US16 complète livrée en TDD** : tests d'abord (T238 responsive 4 navigateurs × 3 viewports, T239 axe-core, T240 PWA/hors ligne, T241 non-régression i18n, T244 tests API du transport injectable et du hook de consentement), puis navigation responsive, zone tactile et focus visible (T242/T246), PWA installable avec manifest, icônes, service worker `public/sw.js` et cache applicatif des cours `services/offline.ts` (T243), notifications Web Push avec VAPID, abonnements révocables, jobs « événement à venir » et « fin de KO », événement `notification.new`/`ko_ended` et migration `20261127160000_us16_notifications` (T244), clavier de symboles et plein écran tactile (T245), externalisation complète des textes (T247) → **248/280 tâches**. Branche dédiée `phase-18-us16` depuis `main` (`874fa89`), livrée via **PR #17** (CI 8/8 verte, approbation de `Moreau-Simon`) et fusionnée sur `main` en commit de merge `292a3a0`. Vérifications locales 27 nov. : `pnpm lint` ✅, `pnpm typecheck` ✅, `pnpm test` ✅ (**152 tests API / 28 suites + 92 tests web / 32 fichiers + 9 tests runner**), `pnpm build` ✅, `prisma generate` ✅, OpenAPI parse OK (**65 chemins / 48 schémas**), types web générés ✅, intégration Testcontainers (**35 suites / 161 tests**) ✅, E2E Chromium ciblées (**34 réussis, 2 ignorés**) et `quickstart.md` § S15 vérifié ✅. Correctif TDD : la constante `notification.new` a été déplacée dans `realtime.constants.ts` pour éviter de charger `env` avant les URLs des conteneurs dans les tests d'intégration.
 
@@ -627,3 +629,60 @@ EOF
 - **E2E locaux** : 108 scénarios vérifiés sur Chromium (desktop/mobile/tablet) et WebKit ; les scénarios
   mobile ont été rejoués en série après des timeouts liés au parallélisme local (4 workers). Firefox et Edge
   ne peuvent toujours pas se lancer sur cette machine ; CI doit rejouer les 4 navigateurs.
+
+---
+
+## 11. Écarts de l'analyse de conformité (PR #28, 30 novembre 2026)
+
+Branche `fix/post-analyse`, commits `575fbb2` et `dcc1467`, fusionnée sur `main` en `00b2365`
+(116 fichiers modifiés). Résumé repris des messages de commit :
+
+- **Bac à sable et scoring** : le conteneur ne reçoit que le code et les entrées (stdin, aucun montage) ;
+  sorties attendues gardées par le runner, comparaison par empreintes SHA-256 et nombre de tests fixé par
+  le runner (verdict non forgeable) ; code joueur sous un UID distinct du superviseur ; temps CPU réel,
+  médiane de 5 runs ; runner lançable via docker compose (`runc` en dev, gVisor obligatoire en prod),
+  images épinglées par digest ; score nul si un test échoue, tolérance ±5 % sur le meilleur score.
+- **Fonctionnalités** : essai unique d'événement garanti en base ; battle royale branchée sur les
+  soumissions ; test de positionnement rétabli ; liste d'amis et filtre « amis » des classements ;
+  CRUD admin des contenus, prérequis, boss, boutique et rôles (`/admin/content`).
+- **Sécurité** : verrouillage progressif par compte, e-mails masqués dans l'audit, temps de connexion
+  constant pour un compte inconnu, HIBP optionnel, rotation atomique du refresh token, contrôle CSRF
+  par origine, encodage Redis exact des classements jusqu'à 90 071 points.
+- **CI, conteneurs, dépôt** : images amd64/arm64 sur GHCR, staging activable, audit des dépendances,
+  tests d'évasion sur un vrai Docker, HEALTHCHECK web et runner, README complet, `ops:grant-admin`,
+  `.gitattributes` et fichiers parasites retirés.
+- **Correctifs CI** (`dcc1467`) : horloge figée un mercredi dans `leaderboard.spec` (filtres
+  semaine/mois instables le lundi et le 1er du mois) ; runtime explicite dans `escape.test` ;
+  Pillow 13.0.0 et remplacement de `stegano` par une implémentation LSB interne au format identique.
+
+---
+
+## 12. Outillage Claude Code du projet (30 novembre 2026)
+
+Configuration réservée à CodeQuest : rien dans `~/.claude/skills` ni dans les réglages utilisateur, tout est dans le dépôt.
+
+- **`CLAUDE.md`** (racine) : commandes ciblées par paquet, règles non négociables de la constitution,
+  pièges connus (import de `env` en intégration, horloge figée, absence de gVisor en local,
+  `monaco-editor` épinglé), workflow Git et règles de concision (reprises de drona23/claude-token-efficient).
+- **Skills projet** (`.claude/skills/`, 24) :
+
+| Rôle | Skills |
+|---|---|
+| Vérifier et livrer | `portes-ci`, `preparer-pr`, `livrer-fonctionnalite`, `tdd`, `deboguer`, `recevoir-revue` |
+| Concevoir et transmettre | `concevoir`, `passation` |
+| Connaissance du projet (chargés sur leurs fichiers) | `contrat-api`, `migration-prisma`, `nestjs-expert`, `react-expert`, `websocket-engineer`, `playwright-expert`, `postgres-pro`, `fastapi-expert`, `typescript-pro` |
+| Sécurité | `security-audit` (Cloudflare), `skill-inspector` (NVIDIA SkillSpector), `garde-fous-git` |
+| Meta skills | `skill-factory`, `skill-audit`, `session-retro` |
+| Confort | `caveman` (réponses concises) |
+
+- **Plugins en portée projet** (`.claude/settings.json`) : Hallmark (Nutlope/hallmark, design front)
+  et Understand-Anything (Egonex-AI/Understand-Anything, graphe de connaissance du code). Ils exécutent
+  des scripts Node, et Understand-Anything ajoute des hooks. Gérés avec le CLI Claude Code (`~/.local/bin`).
+- **Sources externes** (licences MIT ou Apache-2.0, citées dans chaque skill) : cloudflare/security-audit-skill,
+  NVIDIA/SkillSpector, Jeffallan/claude-skills, obra/superpowers, mattpocock/skills, tw93/Waza,
+  JuliusBrussee/caveman, drona23/claude-token-efficient, sélection issue du classement camilleroux.com.
+  Seuls les fichiers Markdown (plus les deux validateurs Node sans réseau de `security-audit`) ont été
+  copiés, après lecture et scan ; chaque skill importé porte une section « Contexte CodeQuest » prioritaire.
+- **Non activé** : le hook `garde-fous-git` (configuration persistante, à installer via `/garde-fous-git`).
+- **`.gitignore`** : réglages d'éditeur, réglages Claude personnels (`.claude/settings.local.json`) et
+  sorties des plugins (`.understand-anything/`, `.hallmark/`) exclus du dépôt.

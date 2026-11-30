@@ -1,0 +1,5 @@
+# Faux positifs Gitleaks déjà présents dans l'historique (empreinte commit:fichier:règle:ligne).
+# N'ajouter ici qu'une valeur publique vérifiée, jamais un vrai secret.
+
+# Valeur d'exemple de la RFC 6455 (Sec-WebSocket-Key), remplacée depuis par un gabarit (PR #29).
+1b6590fc2327e7e9774b164691f4b909b9786c1b:.claude/skills/websocket-engineer/references/protocol.md:generic-api-key:13
