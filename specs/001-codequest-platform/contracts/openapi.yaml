@@ -1310,12 +1310,39 @@ paths:
   /admin/challenges/{challengeId}/validate:
     post:
       tags: [Admin]
-      summary: Valider un défi (solution de référence, tests, calibrage)
+      summary: Lancer la validation d'un défi par le runner (solution de référence, tests, calibrage)
+      description: >
+        La solution de référence est exécutée par le runner (`mode = validate`), jamais par l'API.
+        La réponse 202 renvoie un run de validation à suivre ; le défi est publié et t_opt / t_max
+        calibrés sur la médiane CPU dès que le runner confirme 100 % des tests (défis chronométrés :
+        fenêtre de résolution conservée).
       parameters:
         - { name: challengeId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Validation réussie, bornes calibrées }
-        '422': { description: Validation échouée, test fautif identifié }
+        '202':
+          description: Validation confiée au runner
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChallengeValidationRun' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: Défi déjà publié (CHALLENGE_ALREADY_PUBLISHED) }
+        '422': { description: Suite de tests vide (CHALLENGE_VALIDATION_FAILED) }
+
+  /admin/challenges/{challengeId}/validations/{validationRunId}:
+    get:
+      tags: [Admin]
+      summary: Suivre un run de validation (statut, test fautif, bornes calibrées)
+      parameters:
+        - { name: challengeId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: validationRunId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: État du run et du défi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChallengeValidationRun' }
+        '404': { $ref: '#/components/responses/Error' }
 
   /admin/stats:
     get:
@@ -1834,6 +1861,25 @@ components:
         granted: { type: boolean }
         source: { type: string, nullable: true }
         recordedAt: { type: string, format: date-time }
+
+    ChallengeValidationRun:
+      type: object
+      required:
+        [validationRunId, challengeId, status, language, testsTotal, createdAt, challengeStatus, tOptMs, tMaxMs]
+      properties:
+        validationRunId: { type: string, format: uuid }
+        challengeId: { type: string, format: uuid }
+        status: { type: string, enum: [pending, running, passed, failed, error, timeout, rejected] }
+        language: { type: string, enum: [python, javascript] }
+        testsPassed: { type: integer, minimum: 0, nullable: true }
+        testsTotal: { type: integer, minimum: 1 }
+        cpuTimeMedianMs: { type: integer, minimum: 0, nullable: true }
+        verdictReason: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time, nullable: true }
+        challengeStatus: { type: string }
+        tOptMs: { type: integer }
+        tMaxMs: { type: integer }
 
     Error:
       type: object

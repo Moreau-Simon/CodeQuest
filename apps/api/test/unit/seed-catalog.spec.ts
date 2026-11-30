@@ -342,6 +342,18 @@ describe('catalogue de contenu CodeQuest', () => {
     for (const slug of challengeSlugs) visit(slug);
   });
 
+  it('laisse aux défis chronométrés une fenêtre de résolution jouable (écart B-1)', () => {
+    const timed = challenges.filter(
+      (challenge) => challenge.type === 'debugging' || challenge.type === 'decryption'
+    );
+    expect(timed.length).toBeGreaterThan(0);
+    for (const challenge of timed) {
+      // `tMaxMs` borne ici le temps de résolution humain, pas le temps CPU.
+      expect(challenge.tMaxMs).toBeGreaterThanOrEqual(10 * 60_000);
+      expect(challenge.tOptMs).toBeLessThan(challenge.tMaxMs);
+    }
+  });
+
   it('rattache chaque entité à un parent existant', () => {
     const themeSlugs = new Set(themes.map((theme) => theme.slug));
     const chapterSlugs = new Set(loreChapters.map((chapter) => chapter.slug));

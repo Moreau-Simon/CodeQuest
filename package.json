@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Plateforme CodeQuest — défis informatiques et compétition",
-  "packageManager": "pnpm@9.12.0",
+  "packageManager": "pnpm@12.23.0",
   "engines": {
     "node": ">=20"
   },

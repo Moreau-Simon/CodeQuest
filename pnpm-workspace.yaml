@@ -4,6 +4,23 @@ packages:
   - 'services/runner'
   # services/assets est un projet Python (pyproject.toml), hors workspace pnpm.
 
+# pnpm 12 n'exécute que les scripts d'installation approuvés ici
+# (`pnpm approve-builds`). Autorisés : client et moteurs Prisma, binaires natifs
+# (argon2, msgpackr-extract) et esbuild. Refusés : message publicitaire de
+# NestJS, contrôle de version de protobufjs, modules natifs optionnels de ssh2
+# (dépendance de Testcontainers, qui fonctionne sans eux).
+allowBuilds:
+  '@nestjs/core': false
+  '@prisma/client': true
+  '@prisma/engines': true
+  argon2: true
+  cpu-features: false
+  esbuild: true
+  msgpackr-extract: true
+  prisma: true
+  protobufjs: false
+  ssh2: false
+
 # y-monaco importe `monaco-editor/esm/vs/editor/editor.api.js`, un sous-chemin
 # que les `exports` de monaco-editor 0.57 ne résolvent plus. 0.55.1 est aussi
 # la version chargée par le loader CDN d'@monaco-editor/react.

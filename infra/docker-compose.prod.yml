@@ -41,16 +41,20 @@ services:
     networks: [backend]
 
   minio:
-    image: minio/minio:RELEASE.2024-09-13T20-26-02Z
-    command: ['server', '/data', '--console-address', ':9001']
+    # Image Chainguard épinglée par digest : voir le commentaire de
+    # infra/docker-compose.yml (raison et procédure de mise à jour du digest).
+    image: cgr.dev/chainguard/minio@sha256:fdbc0d5b977a24ad86a8525f49c6bec64fe869742f92b9009957e67f80729ae4 # MinIO RELEASE.2026-11-23T00-10-37Z
+    command: ['server', '/data/minio', '--console-address', ':9001']
     environment:
       MINIO_ROOT_USER_FILE: /run/secrets/minio_access_key
       MINIO_ROOT_PASSWORD_FILE: /run/secrets/minio_secret_key
+      MC_CONFIG_DIR: /tmp/.mc
+      MC_HOST_local: http://127.0.0.1:9000
     secrets: [minio_access_key, minio_secret_key]
     volumes: [miniodata:/data]
     tmpfs: [/tmp]
     healthcheck:
-      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/live']
+      test: ['CMD', 'mc', 'ready', 'local']
       interval: 10s
       timeout: 5s
       retries: 10
@@ -60,6 +64,8 @@ services:
     networks: [backend]
 
   api:
+    # Écart B-6 : image publiée par la CI ; 'build' reste pour un build local.
+    image: ghcr.io/${CODEQUEST_IMAGE_OWNER:-moreau-simon}/codequest-api:${CODEQUEST_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: apps/api/Dockerfile
@@ -74,21 +80,34 @@ services:
       SESSION_SECRET_FILE: /run/secrets/session_secret
       AES_KEY_BASE64_FILE: /run/secrets/aes_key_base64
       MINIO_ENDPOINT: minio
+      MINIO_ACCESS_KEY_FILE: /run/secrets/minio_access_key
       MINIO_SECRET_KEY_FILE: /run/secrets/minio_secret_key
       ASSETS_SEED_KEY_FILE: /run/secrets/assets_seed_key
       ASSETS_SERVICE_URL: http://assets:8000
       LIVEKIT_URL: wss://livekit.example
+      LIVEKIT_API_KEY_FILE: /run/secrets/livekit_api_key
       LIVEKIT_API_SECRET_FILE: /run/secrets/livekit_api_secret
       VAPID_PUBLIC_KEY_FILE: /run/secrets/vapid_public_key
       VAPID_PRIVATE_KEY_FILE: /run/secrets/vapid_private_key
+      # Relais SMTP de production (écart B-4) : sans lui, les e-mails de
+      # confirmation et de réinitialisation partaient vers `localhost`.
+      SMTP_HOST: ${SMTP_HOST:?SMTP_HOST requis (relais SMTP de production)}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM:-CodeQuest <no-reply@codequest.example>}
+      SMTP_USER_FILE: /run/secrets/smtp_user
+      SMTP_PASSWORD_FILE: /run/secrets/smtp_password
     secrets:
       [
         database_url,
         session_secret,
         aes_key_base64,
+        minio_access_key,
         minio_secret_key,
         assets_seed_key,
+        livekit_api_key,
         livekit_api_secret,
+        smtp_user,
+        smtp_password,
         vapid_public_key,
         vapid_private_key
       ]
@@ -115,6 +134,8 @@ services:
     networks: [backend, frontend, metrics]
 
   web:
+    # Écart B-6 : image publiée par la CI ; 'build' reste pour un build local.
+    image: ghcr.io/${CODEQUEST_IMAGE_OWNER:-moreau-simon}/codequest-web:${CODEQUEST_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: apps/web/Dockerfile
@@ -144,6 +165,8 @@ services:
     networks: [frontend]
 
   runner:
+    # Écart B-6 : image publiée par la CI ; 'build' reste pour un build local.
+    image: ghcr.io/${CODEQUEST_IMAGE_OWNER:-moreau-simon}/codequest-runner:${CODEQUEST_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: services/runner/Dockerfile
@@ -178,6 +201,8 @@ services:
     networks: [backend, metrics]
 
   assets:
+    # Écart B-6 : image publiée par la CI ; 'build' reste pour un build local.
+    image: ghcr.io/${CODEQUEST_IMAGE_OWNER:-moreau-simon}/codequest-assets:${CODEQUEST_IMAGE_TAG:-latest}
     build:
       context: ../services/assets
       dockerfile: Dockerfile
@@ -299,8 +324,14 @@ secrets:
     file: ./secrets/minio_secret_key.txt
   assets_seed_key:
     file: ./secrets/assets_seed_key.txt
+  livekit_api_key:
+    file: ./secrets/livekit_api_key.txt
   livekit_api_secret:
     file: ./secrets/livekit_api_secret.txt
+  smtp_user:
+    file: ./secrets/smtp_user.txt
+  smtp_password:
+    file: ./secrets/smtp_password.txt
   vapid_public_key:
     file: ./secrets/vapid_public_key.txt
   vapid_private_key:

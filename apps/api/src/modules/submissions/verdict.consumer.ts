@@ -11,6 +11,7 @@ import { uuidv7 } from '../../common/uuid';
 import { PrismaService } from '../../prisma/prisma.service';
 import { BULLMQ_CONNECTION } from '../../redis/redis.constants';
 import { SubmissionsGateway } from '../../realtime/submissions.gateway';
+import { ChallengeValidationService } from '../admin/challenge-validation.service';
 import { RewardsService } from '../economy/rewards.service';
 import { LeaderboardService } from '../leaderboards/leaderboard.service';
 import { AnalyticsService } from '../lessons/analytics.service';
@@ -63,6 +64,7 @@ export class VerdictConsumer implements OnModuleInit, OnModuleDestroy {
 
     if (result.kind === 'started') {
       await this.markStarted(result.submissionId);
+      await this.validationRuns()?.applyRunnerResult(result);
       return;
     }
     if (!result.status) return;
@@ -84,7 +86,12 @@ export class VerdictConsumer implements OnModuleInit, OnModuleDestroy {
       }
     });
 
-    if (!submission) return;
+    if (!submission) {
+      // Écart B-3 : la validation d'un défi passe par le même runner et la même
+      // file de résultats, avec l'identifiant du run de validation pour clé.
+      await this.validationRuns()?.applyRunnerResult(result);
+      return;
+    }
     if (submission.status !== 'pending' && submission.status !== 'running') {
       // Doublon de livraison : le verdict a déjà été appliqué.
       return;
@@ -292,6 +299,15 @@ export class VerdictConsumer implements OnModuleInit, OnModuleDestroy {
       verdictReason: sanitizeReason(result.verdictReason),
       isOfficial: submission.isOfficial
     });
+  }
+
+  /** Résolu à la demande : le module d'administration dépend lui-même des soumissions. */
+  private validationRuns(): ChallengeValidationService | null {
+    try {
+      return this.moduleRef.get(ChallengeValidationService, { strict: false });
+    } catch {
+      return null;
+    }
   }
 
   private async markStarted(submissionId: string): Promise<void> {

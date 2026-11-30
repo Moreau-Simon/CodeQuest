@@ -8,9 +8,12 @@ export interface ProductionEnvironment {
   readonly PUBLIC_APP_URL?: string;
   readonly SESSION_SECRET?: string;
   readonly AES_KEY_BASE64?: string;
+  readonly MINIO_ACCESS_KEY?: string;
   readonly MINIO_SECRET_KEY?: string;
   readonly ASSETS_SEED_KEY?: string;
+  readonly LIVEKIT_API_KEY?: string;
   readonly LIVEKIT_API_SECRET?: string;
+  readonly SMTP_HOST?: string;
   readonly VAPID_PRIVATE_KEY?: string;
   readonly COOKIE_SECURE?: boolean;
 }
@@ -42,6 +45,16 @@ export function assertProductionEnvironment(env: ProductionEnvironment): void {
     'VAPID_PRIVATE_KEY'
   ] as const) {
     if (isPlaceholder(env[key])) errors.push(`${key} doit être remplacé par une valeur secrète`);
+  }
+  // Écart B-4 : identifiants par défaut de l'environnement de développement.
+  if (!env.MINIO_ACCESS_KEY || env.MINIO_ACCESS_KEY === 'codequest') {
+    errors.push('MINIO_ACCESS_KEY doit être remplacé par l’identifiant de production');
+  }
+  if (isPlaceholder(env.LIVEKIT_API_KEY)) {
+    errors.push('LIVEKIT_API_KEY doit être remplacé par la clé du serveur LiveKit');
+  }
+  if (!env.SMTP_HOST || /^(localhost|127\.0\.0\.1|mailhog)$/i.test(env.SMTP_HOST)) {
+    errors.push('SMTP_HOST doit désigner le relais SMTP de production');
   }
   if ((env.SESSION_SECRET?.length ?? 0) < 32) {
     errors.push('SESSION_SECRET doit faire au moins 32 caractères');

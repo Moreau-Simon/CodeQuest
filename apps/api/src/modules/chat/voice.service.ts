@@ -37,6 +37,8 @@ export class VoiceService {
       throw new BadRequestException({ code: 'INVALID_PAYLOAD', message: 'Salon invalide' });
     }
     await this.chat.assertAccess(channelId, userId);
+    // Un joueur muté ou banni de ce canal ne reçoit pas de jeton de publication.
+    await this.chat.assertNotSanctioned(userId, channelId);
 
     const now = this.clock.now();
     const issuedAt = Math.floor(now.getTime() / 1_000);

@@ -93,41 +93,42 @@ model User {
   updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt         DateTime?  @map("deleted_at") @db.Timestamptz(6)
 
-  sessions            Session[]
-  passwordResetTokens PasswordResetToken[]
-  pushSubscriptions   PushSubscription[]
-  notifications       Notification[]
-  consents            Consent[]
-  roles               UserRole[]
-  grantedRoles        UserRole[]         @relation("UserRoleGrantedBy")
-  auditLogs           AuditLog[]         @relation("AuditActor")
-  settingsUpdated     PlatformSetting[]  @relation("PlatformSettingUpdatedBy")
-  createdChallenges   Challenge[]        @relation("ChallengeCreatedBy")
-  challengeVersions   ChallengeVersion[] @relation("ChallengeVersionCreatedBy")
-  submissions         Submission[]
-  attempts            ChallengeAttempt[]
-  lessonProgress      LessonProgress[]
-  loreProgress        LoreProgress[]
-  captainedTeams      Team[]                   @relation("TeamCaptain")
-  teamMemberships     TeamMember[]
-  invitedToTeams      TeamInvitation[]         @relation("TeamInvitationInvitedUser")
-  createdInvitations  TeamInvitation[]         @relation("TeamInvitationCreator")
-  officialDesignations TeamOfficialSubmission[] @relation("OfficialSubmissionDesignator")
-  contributionEvents  ContributionEvent[]
-  contributionScores  ContributionScore[]
-  createdEvents       Event[]                  @relation("EventCreatedBy")
-  wallet              Wallet?
-  inventory           Inventory[]
-  hintPurchases       HintPurchase[]
-  badges              UserBadge[]
-  chatMessages        ChatMessage[]            @relation("ChatMessageAuthor")
-  chatReports         ChatReport[]             @relation("ChatReportReporter")
-  resolvedChatReports ChatReport[]             @relation("ChatReportResolver")
-  chatSanctions       ChatSanction[]           @relation("ChatSanctionedUser")
-  issuedChatSanctions ChatSanction[]           @relation("ChatSanctionIssuer")
-  createdTransactions Transaction[]            @relation("TransactionCreatedBy")
-  friendships         Friendship[]             @relation("FriendshipOwner")
-  friendOf            Friendship[]             @relation("FriendshipFriend")
+  sessions                Session[]
+  passwordResetTokens     PasswordResetToken[]
+  pushSubscriptions       PushSubscription[]
+  notifications           Notification[]
+  consents                Consent[]
+  roles                   UserRole[]
+  grantedRoles            UserRole[]               @relation("UserRoleGrantedBy")
+  auditLogs               AuditLog[]               @relation("AuditActor")
+  settingsUpdated         PlatformSetting[]        @relation("PlatformSettingUpdatedBy")
+  createdChallenges       Challenge[]              @relation("ChallengeCreatedBy")
+  challengeVersions       ChallengeVersion[]       @relation("ChallengeVersionCreatedBy")
+  challengeValidationRuns ChallengeValidationRun[] @relation("ChallengeValidationRequestedBy")
+  submissions             Submission[]
+  attempts                ChallengeAttempt[]
+  lessonProgress          LessonProgress[]
+  loreProgress            LoreProgress[]
+  captainedTeams          Team[]                   @relation("TeamCaptain")
+  teamMemberships         TeamMember[]
+  invitedToTeams          TeamInvitation[]         @relation("TeamInvitationInvitedUser")
+  createdInvitations      TeamInvitation[]         @relation("TeamInvitationCreator")
+  officialDesignations    TeamOfficialSubmission[] @relation("OfficialSubmissionDesignator")
+  contributionEvents      ContributionEvent[]
+  contributionScores      ContributionScore[]
+  createdEvents           Event[]                  @relation("EventCreatedBy")
+  wallet                  Wallet?
+  inventory               Inventory[]
+  hintPurchases           HintPurchase[]
+  badges                  UserBadge[]
+  chatMessages            ChatMessage[]            @relation("ChatMessageAuthor")
+  chatReports             ChatReport[]             @relation("ChatReportReporter")
+  resolvedChatReports     ChatReport[]             @relation("ChatReportResolver")
+  chatSanctions           ChatSanction[]           @relation("ChatSanctionedUser")
+  issuedChatSanctions     ChatSanction[]           @relation("ChatSanctionIssuer")
+  createdTransactions     Transaction[]            @relation("TransactionCreatedBy")
+  friendships             Friendship[]             @relation("FriendshipOwner")
+  friendOf                Friendship[]             @relation("FriendshipFriend")
 
   // Liste admin cursorisée par createdAt DESC (T262).
   @@index([createdAt(sort: Desc)])
@@ -148,9 +149,9 @@ model Session {
   revokedReason    String?   @map("revoked_reason")
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  rotatedFromLink  Session?  @relation("SessionRotation", fields: [rotatedFrom], references: [id], onDelete: SetNull)
-  derivedSessions  Session[] @relation("SessionRotation")
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rotatedFromLink Session?  @relation("SessionRotation", fields: [rotatedFrom], references: [id], onDelete: SetNull)
+  derivedSessions Session[] @relation("SessionRotation")
 
   @@index([userId])
   @@index([tokenFamilyId])
@@ -432,49 +433,50 @@ model Theme {
 /// Défi et métadonnées de scoring (T072, FR-030 → FR-032). Les tests et la
 /// solution de référence vivent dans `challenge_versions`, chiffrés.
 model Challenge {
-  id             String          @id @db.Uuid
-  themeId        String          @map("theme_id") @db.Uuid
-  type           ChallengeType
-  difficulty     Int             @db.SmallInt
-  title          String
-  statementMd    String          @map("statement_md")
-  languages      String[]
-  basePoints     Int             @default(100) @map("base_points")
-  perfMax        Int             @default(0) @map("perf_max")
-  tOptMs         Int             @map("t_opt_ms")
-  tMaxMs         Int             @map("t_max_ms")
+  id               String          @id @db.Uuid
+  themeId          String          @map("theme_id") @db.Uuid
+  type             ChallengeType
+  difficulty       Int             @db.SmallInt
+  title            String
+  statementMd      String          @map("statement_md")
+  languages        String[]
+  basePoints       Int             @default(100) @map("base_points")
+  perfMax          Int             @default(0) @map("perf_max")
+  tOptMs           Int             @map("t_opt_ms")
+  tMaxMs           Int             @map("t_max_ms")
   /// Défi de débogage : code bogué montré au joueur, jamais la correction (FR-037).
-  buggyCode        String? @map("buggy_code")
+  buggyCode        String?         @map("buggy_code")
   /// Limite de lignes modifiées conservant le bonus temps (FR-038, A5).
-  maxModifiedLines Int?    @map("max_modified_lines")
+  maxModifiedLines Int?            @map("max_modified_lines")
   /// Défi de décryptage : chiffrement et référence de graine (jamais la graine, FR-040).
   cipher           String?
-  keySeedRef       String? @map("key_seed_ref")
-  status         ChallengeStatus @default(draft)
-  isEventOnly    Boolean         @default(false) @map("is_event_only")
-  isBossPhase    Boolean         @default(false) @map("is_boss_phase")
-  currentVersion Int             @default(1) @map("current_version")
-  createdBy      String?         @map("created_by") @db.Uuid
-  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  keySeedRef       String?         @map("key_seed_ref")
+  status           ChallengeStatus @default(draft)
+  isEventOnly      Boolean         @default(false) @map("is_event_only")
+  isBossPhase      Boolean         @default(false) @map("is_boss_phase")
+  currentVersion   Int             @default(1) @map("current_version")
+  createdBy        String?         @map("created_by") @db.Uuid
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  theme         Theme                  @relation(fields: [themeId], references: [id], onDelete: Restrict)
-  author        User?                  @relation("ChallengeCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
-  versions      ChallengeVersion[]
-  submissions    Submission[]
-  attempts       ChallengeAttempt[]
-  bestScores    BestScore[]
+  theme                   Theme                    @relation(fields: [themeId], references: [id], onDelete: Restrict)
+  author                  User?                    @relation("ChallengeCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  versions                ChallengeVersion[]
+  validationRuns          ChallengeValidationRun[]
+  submissions             Submission[]
+  attempts                ChallengeAttempt[]
+  bestScores              BestScore[]
   officialTeamSubmissions TeamOfficialSubmission[]
   collaborativeDocuments  CollaborativeDocument[]
   contributionEvents      ContributionEvent[]
   eventLinks              EventChallenge[]
   battleRounds            BattleRound[]
   bossPhases              BossPhase[]
-  prerequisites ChallengePrerequisite[] @relation("ChallengePrerequisites")
-  requiredFor   ChallengePrerequisite[] @relation("ChallengePrerequisiteRequirements")
-  similarityFindings SimilarityFinding[]
-  hints         ChallengeHint[]
-  hintPurchases HintPurchase[]
+  prerequisites           ChallengePrerequisite[]  @relation("ChallengePrerequisites")
+  requiredFor             ChallengePrerequisite[]  @relation("ChallengePrerequisiteRequirements")
+  similarityFindings      SimilarityFinding[]
+  hints                   ChallengeHint[]
+  hintPurchases           HintPurchase[]
 
   @@index([themeId])
   @@index([status])
@@ -497,13 +499,39 @@ model ChallengeVersion {
   createdBy                  String?  @map("created_by") @db.Uuid
   createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  challenge   Challenge    @relation(fields: [challengeId], references: [id], onDelete: Cascade)
-  author      User?        @relation("ChallengeVersionCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
-  submissions Submission[]
+  challenge      Challenge                @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  author         User?                    @relation("ChallengeVersionCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  submissions    Submission[]
+  validationRuns ChallengeValidationRun[]
 
   @@unique([challengeId, version])
   @@index([challengeId])
   @@map("challenge_versions")
+}
+
+/// Validation d'un défi avant publication (FR-085, FR-086, écart B-3) : la
+/// solution de référence est exécutée par le runner (`mode = validate`), jamais
+/// par l'API. Le verdict arrive sur `submissions-results` avec `id` pour clé.
+model ChallengeValidationRun {
+  id                 String           @id @db.Uuid
+  challengeId        String           @map("challenge_id") @db.Uuid
+  challengeVersionId String           @map("challenge_version_id") @db.Uuid
+  requestedBy        String?          @map("requested_by") @db.Uuid
+  language           String
+  status             SubmissionStatus @default(pending)
+  testsPassed        Int?             @map("tests_passed")
+  testsTotal         Int              @map("tests_total")
+  cpuTimeMedianMs    Int?             @map("cpu_time_median_ms")
+  verdictReason      String?          @map("verdict_reason")
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  finishedAt         DateTime?        @map("finished_at") @db.Timestamptz(6)
+
+  challenge Challenge        @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  version   ChallengeVersion @relation(fields: [challengeVersionId], references: [id], onDelete: Cascade)
+  requester User?            @relation("ChallengeValidationRequestedBy", fields: [requestedBy], references: [id], onDelete: SetNull)
+
+  @@index([challengeId, createdAt(sort: Desc)])
+  @@map("challenge_validation_runs")
 }
 
 /// Soumission d'un joueur (T073, FR-033, FR-035). `team_id` et `event_id`
@@ -538,15 +566,15 @@ model Submission {
   hintsUsed          Int              @default(0) @map("hints_used")
   verdictAt          DateTime?        @map("verdict_at") @db.Timestamptz(6)
 
-  challenge Challenge        @relation(fields: [challengeId], references: [id], onDelete: Cascade)
-  version   ChallengeVersion @relation(fields: [challengeVersionId], references: [id], onDelete: Restrict)
-  user      User             @relation(fields: [userId], references: [id], onDelete: Restrict)
-  attempt   ChallengeAttempt? @relation(fields: [attemptId], references: [id], onDelete: Restrict)
-  event     Event?            @relation(fields: [eventId], references: [id], onDelete: SetNull)
-  battleRound BattleRound?    @relation(fields: [battleRoundId], references: [id], onDelete: SetNull)
-  bossPhase BossPhase?        @relation(fields: [bossPhaseId], references: [id], onDelete: SetNull)
-  roundResults RoundResult[]
-  bestScores BestScore[]
+  challenge               Challenge                @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  version                 ChallengeVersion         @relation(fields: [challengeVersionId], references: [id], onDelete: Restrict)
+  user                    User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  attempt                 ChallengeAttempt?        @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  event                   Event?                   @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  battleRound             BattleRound?             @relation(fields: [battleRoundId], references: [id], onDelete: SetNull)
+  bossPhase               BossPhase?               @relation(fields: [bossPhaseId], references: [id], onDelete: SetNull)
+  roundResults            RoundResult[]
+  bestScores              BestScore[]
   /// D4 : `TeamOfficialSubmission` est la source de vérité de la désignation ;
   /// ce booléen en est le miroir, maintenu dans la même transaction.
   officialTeamSubmissions TeamOfficialSubmission[] @relation("OfficialTeamSubmission")
@@ -574,8 +602,8 @@ model ChallengeAttempt {
   modifiedLines Int?      @map("modified_lines")
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  challenge  Challenge    @relation(fields: [challengeId], references: [id], onDelete: Cascade)
-  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge   Challenge    @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   submissions Submission[]
 
   @@unique([challengeId, userId])
@@ -759,13 +787,13 @@ model Team {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   disbandedAt DateTime? @map("disbanded_at") @db.Timestamptz(6)
 
-  captain             User?                    @relation("TeamCaptain", fields: [captainId], references: [id], onDelete: SetNull)
-  members             TeamMember[]
-  invitations         TeamInvitation[]
-  officialSubmissions TeamOfficialSubmission[]
+  captain                User?                    @relation("TeamCaptain", fields: [captainId], references: [id], onDelete: SetNull)
+  members                TeamMember[]
+  invitations            TeamInvitation[]
+  officialSubmissions    TeamOfficialSubmission[]
   collaborativeDocuments CollaborativeDocument[]
-  contributionEvents      ContributionEvent[]
-  contributionScores      ContributionScore[]
+  contributionEvents     ContributionEvent[]
+  contributionScores     ContributionScore[]
 
   @@index([disbandedAt])
   @@map("teams")
@@ -902,26 +930,26 @@ model ContributionScore {
 /// `max_attempts = 1` et la validité IANA de `timezone` sont vérifiées côté API
 /// et dans la migration SQL (CHECK pour les deux premières).
 model Event {
-  id               String       @id @db.Uuid
-  slug             String       @unique
-  title            String
-  timezone         String
-  startsAt         DateTime     @map("starts_at") @db.Timestamptz(6)
-  endsAt           DateTime     @map("ends_at") @db.Timestamptz(6)
-  status           EventStatus  @default(draft)
-  type             EventType    @default(standard)
-  maxAttempts      Int          @default(1) @map("max_attempts")
-  minParticipants  Int          @default(8) @map("min_participants")
-  eliminationRule  Json         @default("{\"threshold\":50,\"percent\":10}") @map("elimination_rule")
-  rewards          Json?
-  createdBy        String?      @map("created_by") @db.Uuid
-  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  id              String      @id @db.Uuid
+  slug            String      @unique
+  title           String
+  timezone        String
+  startsAt        DateTime    @map("starts_at") @db.Timestamptz(6)
+  endsAt          DateTime    @map("ends_at") @db.Timestamptz(6)
+  status          EventStatus @default(draft)
+  type            EventType   @default(standard)
+  maxAttempts     Int         @default(1) @map("max_attempts")
+  minParticipants Int         @default(8) @map("min_participants")
+  eliminationRule Json        @default("{\"threshold\":50,\"percent\":10}") @map("elimination_rule")
+  rewards         Json?
+  createdBy       String?     @map("created_by") @db.Uuid
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  creator     User?              @relation("EventCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
-  challenges  EventChallenge[]
+  creator      User?              @relation("EventCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  challenges   EventChallenge[]
   participants EventParticipant[]
-  submissions Submission[]
-  rounds      BattleRound[]
+  submissions  Submission[]
+  rounds       BattleRound[]
 
   @@index([status, startsAt])
   @@map("events")
@@ -963,19 +991,19 @@ model EventParticipant {
 
 /// Manche synchronisée d'une battle royale (US14, FR-097).
 model BattleRound {
-  id          String      @id @db.Uuid
-  eventId     String      @map("event_id") @db.Uuid
-  roundNumber Int         @map("round_number")
-  challengeId String      @map("challenge_id") @db.Uuid
-  startsAt    DateTime    @map("starts_at") @db.Timestamptz(6)
-  endsAt      DateTime    @map("ends_at") @db.Timestamptz(6)
-  status      RoundStatus @default(scheduled)
-  warningSentAt DateTime? @map("warning_sent_at") @db.Timestamptz(6)
-  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  id            String      @id @db.Uuid
+  eventId       String      @map("event_id") @db.Uuid
+  roundNumber   Int         @map("round_number")
+  challengeId   String      @map("challenge_id") @db.Uuid
+  startsAt      DateTime    @map("starts_at") @db.Timestamptz(6)
+  endsAt        DateTime    @map("ends_at") @db.Timestamptz(6)
+  status        RoundStatus @default(scheduled)
+  warningSentAt DateTime?   @map("warning_sent_at") @db.Timestamptz(6)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  event     Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  challenge Challenge     @relation(fields: [challengeId], references: [id], onDelete: Restrict)
-  results   RoundResult[]
+  event       Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  challenge   Challenge     @relation(fields: [challengeId], references: [id], onDelete: Restrict)
+  results     RoundResult[]
   submissions Submission[]
 
   @@unique([eventId, roundNumber])
@@ -985,17 +1013,17 @@ model BattleRound {
 
 /// Résultat d'un sujet pour une manche (US14, FR-098).
 model RoundResult {
-  id          String      @id @db.Uuid
-  roundId     String      @map("round_id") @db.Uuid
-  subjectType SubjectType @map("subject_type")
-  subjectId   String      @map("subject_id") @db.Uuid
-  submissionId String?    @map("submission_id") @db.Uuid
-  score       Decimal?    @db.Decimal(12, 2)
-  submittedAt DateTime?   @map("submitted_at") @db.Timestamptz(6)
-  eliminated  Boolean     @default(false)
+  id           String      @id @db.Uuid
+  roundId      String      @map("round_id") @db.Uuid
+  subjectType  SubjectType @map("subject_type")
+  subjectId    String      @map("subject_id") @db.Uuid
+  submissionId String?     @map("submission_id") @db.Uuid
+  score        Decimal?    @db.Decimal(12, 2)
+  submittedAt  DateTime?   @map("submitted_at") @db.Timestamptz(6)
+  eliminated   Boolean     @default(false)
 
   round      BattleRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
-  submission Submission?  @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+  submission Submission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
 
   @@unique([roundId, subjectType, subjectId])
   @@map("round_results")
@@ -1107,8 +1135,8 @@ model Transaction {
   createdBy      String?           @map("created_by") @db.Uuid
   createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  wallet        Wallet          @relation(fields: [walletId], references: [id], onDelete: Restrict)
-  creator       User?           @relation("TransactionCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  wallet        Wallet         @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  creator       User?          @relation("TransactionCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
   hintPurchases HintPurchase[]
 
   @@index([walletId, createdAt])
@@ -1118,16 +1146,16 @@ model Transaction {
 /// Catalogue de la boutique. `metadata` porte par exemple `{ "hint_id": ... }`
 /// ou `{ "hp_restore": 50 }` (§7 data-model).
 model ShopItem {
-  id            String        @id @db.Uuid
-  sku           String        @unique
-  name          String
-  kind          ShopItemKind
-  priceBits     Int           @map("price_bits")
-  isActive      Boolean       @default(true) @map("is_active")
-  metadata      Json          @default("{}")
-  availableFrom DateTime?     @map("available_from") @db.Timestamptz(6)
+  id             String       @id @db.Uuid
+  sku            String       @unique
+  name           String
+  kind           ShopItemKind
+  priceBits      Int          @map("price_bits")
+  isActive       Boolean      @default(true) @map("is_active")
+  metadata       Json         @default("{}")
+  availableFrom  DateTime?    @map("available_from") @db.Timestamptz(6)
   availableUntil DateTime?    @map("available_until") @db.Timestamptz(6)
-  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
 
   inventory Inventory[]
 
@@ -1160,7 +1188,7 @@ model ChallengeHint {
   content     String
   priceBits   Int    @map("price_bits")
 
-  challenge Challenge       @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  challenge Challenge      @relation(fields: [challengeId], references: [id], onDelete: Cascade)
   purchases HintPurchase[]
 
   @@unique([challengeId, order])
@@ -1285,8 +1313,8 @@ model ChatSanction {
   issuedBy  String       @map("issued_by") @db.Uuid
   revokedAt DateTime?    @map("revoked_at") @db.Timestamptz(6)
 
-  user    User        @relation("ChatSanctionedUser", fields: [userId], references: [id], onDelete: Cascade)
-  issuer  User        @relation("ChatSanctionIssuer", fields: [issuedBy], references: [id], onDelete: Restrict)
+  user    User         @relation("ChatSanctionedUser", fields: [userId], references: [id], onDelete: Cascade)
+  issuer  User         @relation("ChatSanctionIssuer", fields: [issuedBy], references: [id], onDelete: Restrict)
   channel ChatChannel? @relation(fields: [channelId], references: [id], onDelete: SetNull)
 
   @@index([userId, endsAt])

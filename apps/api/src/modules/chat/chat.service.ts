@@ -148,6 +148,7 @@ export class ChatService {
     });
     if (existing) return this.toView(existing);
 
+    await this.assertNotSanctioned(userId, channelId);
     await this.rateLimit.assertCanSend(userId, address);
     const author = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
@@ -165,6 +166,37 @@ export class ChatService {
       }
     });
     return this.toView(message);
+  }
+
+  /**
+   * §4.9 : une sanction active bloque l'écriture (écart B-2 de l'audit).
+   * Un bannissement vaut pour tous les canaux ; un mute, pour le canal où il a
+   * été prononcé (ou pour tous si aucun canal n'est précisé).
+   */
+  async assertNotSanctioned(userId: string, channelId: string): Promise<void> {
+    const now = this.clock.now();
+    const sanction = await this.prisma.chatSanction.findFirst({
+      where: {
+        userId,
+        revokedAt: null,
+        startsAt: { lte: now },
+        AND: [
+          { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
+          { OR: [{ kind: 'ban' }, { channelId: null }, { channelId }] }
+        ]
+      },
+      orderBy: { endsAt: 'desc' },
+      select: { kind: true, endsAt: true }
+    });
+    if (!sanction) return;
+    throw new ForbiddenException({
+      code: 'CHAT_SANCTIONED',
+      message:
+        sanction.kind === 'ban'
+          ? 'Vous êtes temporairement banni du chat'
+          : 'Vous êtes réduit au silence dans ce canal',
+      details: { kind: sanction.kind, endsAt: sanction.endsAt?.toISOString() ?? null }
+    });
   }
 
   async history(
