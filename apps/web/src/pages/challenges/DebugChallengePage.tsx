@@ -36,21 +36,22 @@ export function DebugChallengePage(): JSX.Element {
     enabled: challengeId.length > 0
   });
 
-  const [language, setLanguage] = useState<'python' | 'javascript'>('python');
-  const [code, setCode] = useState('');
+  // `null` tant que le joueur n'a rien choisi ni édité : on affiche alors les
+  // valeurs du défi dès le premier rendu (pas de recopie par effet, qui faisait
+  // apparaître un éditeur vide le temps d'un rendu).
+  const [languageChoice, setLanguage] = useState<'python' | 'javascript' | null>(null);
+  const [codeDraft, setCode] = useState<string | null>(null);
   const [attempt, setAttempt] = useState<ChallengeAttempt | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submissionId, setSubmissionId] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
 
-  useEffect(() => {
-    const data = detail.data;
-    if (!data?.buggyCode) return;
-    setCode(data.buggyCode);
-    setLanguage(
-      (data.languages[0] as 'python' | 'javascript') ?? user?.preferredLanguage ?? 'python'
-    );
-  }, [detail.data, user?.preferredLanguage]);
+  const language =
+    languageChoice ??
+    (detail.data?.languages[0] as 'python' | 'javascript' | undefined) ??
+    user?.preferredLanguage ??
+    'python';
+  const code = codeDraft ?? detail.data?.buggyCode ?? '';
 
   useEffect(() => {
     if (!attempt) return;

@@ -807,3 +807,12 @@ refuse le pull anonyme (même pour les tags 2024–2025) et `ghcr.io/minio/minio
   restent visibles dans l'historique des commits déjà poussés (PR #29) ; l'entrée de `.gitleaksignore`
   qui vise ce commit est conservée pour que le scan de l'historique reste vert.
 - `CLAUDE.md` le précise dans les règles non négociables.
+
+## 19. CI de la PR #30 : test de la page de débogage instable (1er décembre 2026)
+
+- **Échec** : `debug-challenge.test.tsx` lisait l'éditeur vide (`''`) au lieu du code bogué, sur la CI seulement.
+- **Cause** : `DebugChallengePage` recopiait `buggyCode` dans l'état par un `useEffect` ; le premier rendu
+  avec les données affichait donc un éditeur vide, que le test pouvait lire sur une machine lente.
+- **Correctif** : le code et le langage affichés sont dérivés des données du défi tant que le joueur n'a
+  rien édité ni choisi (plus d'effet de recopie). Test de non-régression déterministe : l'éditeur ne
+  reçoit jamais de valeur vide (rouge avant, vert après). Suite web : 34 fichiers / 119 tests verts.
