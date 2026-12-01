@@ -16,14 +16,20 @@ vi.mock('../../hooks/useSubmissionVerdict', () => ({
   useSubmissionVerdict: () => verdictState
 }));
 
+/** Valeurs successives reçues par l'éditeur, pour détecter un rendu vide transitoire. */
+const editorValues = vi.hoisted(() => [] as string[]);
+
 vi.mock('../../components/editor/CodeEditor', () => ({
-  CodeEditor: ({ value, onChange }: { value: string; onChange(next: string): void }) => (
-    <textarea
-      aria-label="Éditeur de code"
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  )
+  CodeEditor: ({ value, onChange }: { value: string; onChange(next: string): void }) => {
+    editorValues.push(value);
+    return (
+      <textarea
+        aria-label="Éditeur de code"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    );
+  }
 }));
 
 const BUGGY_CODE = 'def solve(values):\n    return custom_sort(values)\n';
@@ -83,6 +89,7 @@ function renderPage(): void {
 }
 
 beforeEach(() => {
+  editorValues.length = 0;
   verdictState.submission = null;
   verdictState.error = null;
   useSessionStore.setState({ status: 'authenticated', user: profile });
@@ -94,6 +101,21 @@ afterEach(() => {
 });
 
 describe('page de débogage (T147)', () => {
+  it('affiche le code bogué dès le premier rendu de l’éditeur, sans valeur vide transitoire', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(jsonResponse(challenge)))
+    );
+
+    renderPage();
+
+    const editor = (await screen.findByRole('textbox', {
+      name: 'Éditeur de code'
+    })) as HTMLTextAreaElement;
+    expect(editor.value).toBe(BUGGY_CODE);
+    expect(editorValues).not.toContain('');
+  });
+
   it('précharge le code bogué et impose un démarrage explicite avant soumission', async () => {
     const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       if (url === '/api/v1/challenges/challenge-1') {

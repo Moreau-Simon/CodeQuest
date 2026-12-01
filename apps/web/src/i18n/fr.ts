@@ -591,7 +591,15 @@ export const fr = {
   'admin.perfBonus': 'Bonus performance',
   'admin.testCases': 'Jeux de tests (JSON)',
   'admin.status': 'Statut',
-  'admin.actions': 'Actions'
+  'admin.actions': 'Actions',
+  'admin.validationPending':
+    'Validation confiée au runner : exécution de la solution de référence sur {{tests}} tests…',
+  'admin.validationPassed':
+    'Défi validé et publié. Médiane CPU de la référence : {{median}} ms. Bornes : t_opt = {{tOpt}} ms, t_max = {{tMax}} ms. Tests validés : {{tests}}.',
+  'admin.validationFailed':
+    'Validation refusée ({{status}}) : {{passed}}/{{tests}} tests réussis. {{reason}}',
+  'admin.validationTimeout':
+    'Le runner n’a pas encore rendu de verdict. Réessayez plus tard : la validation continue côté serveur.'
 } as const;
 
 export type TranslationKey = keyof typeof fr;

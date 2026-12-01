@@ -686,3 +686,133 @@ Configuration réservée à CodeQuest : rien dans `~/.claude/skills` ni dans les
 - **Non activé** : le hook `garde-fous-git` (configuration persistante, à installer via `/garde-fous-git`).
 - **`.gitignore`** : réglages d'éditeur, réglages Claude personnels (`.claude/settings.local.json`) et
   sorties des plugins (`.understand-anything/`, `.hallmark/`) exclus du dépôt.
+
+---
+
+## 13. Audit complet de conformité à la spécification PDF (30 novembre 2026)
+
+Rapport : `docs/operations/audit-conformite-2026-11-30.md`. Audit statique en lecture seule de 352
+exigences élémentaires (sections 3 à 16) : 165 conformes, 151 partielles, 28 absentes, 8 non vérifiables.
+Huit écarts bloquants, dont les principaux sont revérifiés dans le code : essais de débogage et de
+décryptage expirant en 1 à 5 s, mute et bannissement du chat sans effet, validation de défi simulée,
+API qui ne démarre pas avec le compose de production, front qui ne rafraîchit jamais la session.
+Aucun correctif appliqué à ce stade ; un plan en 5 lots est proposé en fin de rapport.
+
+---
+
+## 14. Correction des écarts bloquants, lot 1 (branche `fix/ecarts`, 30 novembre 2026)
+
+Corrections livrées en TDD (test vu rouge, puis vert) :
+
+- **B-1, essais chronométrés injouables** : `tMaxMs` servait de borne CPU et de durée de résolution.
+  `src/modules/challenges/challenge-timing.ts` fixe des bornes de résolution (au moins 15 min) pour le
+  débogage et le décryptage, utilisées par le seed et la création admin. Migration
+  `20261130120000_fix_timed_challenge_window` : bornes des défis existants corrigées, essais bloqués purgés.
+- **B-2, sanctions du chat sans effet** : `ChatService.assertNotSanctioned` refuse l'envoi
+  (`CHAT_SANCTIONED`) ; bannissement sur tous les canaux, mute sur le canal concerné. Même contrôle
+  pour le jeton vocal.
+- **B-3, validation de défi simulée** : la solution de référence part au runner (`mode = validate`,
+  tests chiffrés), réponse 202 et suivi par `GET /admin/challenges/{id}/validations/{runId}`. Le
+  consommateur `submissions-results` publie le défi et calibre t_opt / t_max sur la médiane CPU
+  (défis chronométrés : fenêtre conservée). Table `challenge_validation_runs` (migration
+  `20261130130000_challenge_validation_runs`), contrat OpenAPI, types web et page d'édition mis à jour.
+- **Outillage** : migration vers pnpm 12.23.0 (`packageManager`, lockfile sans changement de version,
+  `allowBuilds`, `pnpm/action-setup@v6.1.1`), `.dockerignore` ajouté, lancement des migrations de
+  test compatible Windows.
+
+Vérifications locales : lint, typecheck, build verts ; 54 suites / 299 tests unitaires API ;
+34 fichiers / 109 tests web ; intégration Testcontainers complète 36 suites / 170 tests ; images
+Docker api, runner et web construites avec pnpm 12. Restent à traiter : B-4 à B-8 (production,
+rafraîchissement de session, masquage des cookies dans les logs).
+
+---
+
+## 15. Correction des écarts bloquants, lot 2 : mise en production (branche `fix/ecarts`, 30 novembre 2026)
+
+- **B-4, l'API ne démarrait pas avec le compose de production** :
+  - `src/config/file-secrets.ts` lit aussi `ASSETS_SEED_KEY`, `MINIO_ACCESS_KEY`, `LIVEKIT_API_KEY` et
+    `SMTP_USER` depuis un fichier ;
+  - `PrismaService` lit `DATABASE_URL_FILE` : défaut découvert en démarrant l'image en production,
+    Prisma ne voyait que `DATABASE_URL` ;
+  - le garde de production refuse aussi la clé MinIO, la clé LiveKit et le SMTP de développement ;
+  - le compose de production fournit ces secrets et exige `SMTP_HOST`.
+  - Garde de cohérence : chaque `*_FILE` passé à l'API doit être lu par elle.
+- **B-5, client Prisma absent de l'image API** : l'image finale reprend les `node_modules` de l'étape
+  `build`, où le client est généré. Vérifié par `docker run` : client initialisé, CLI Prisma présent.
+- **B-6, déploiement staging inopérant** :
+  - les services api, web, runner et assets référencent l'image GHCR au tag `sha-<commit>` ;
+  - le job applique les migrations avec le CLI de l'image avant de démarrer la nouvelle version ;
+  - les secrets et variables sont documentés dans le README.
+- **Preuve de bout en bout** : l'image API démarre avec `NODE_ENV=production`, uniquement des secrets
+  fichiers et un système de fichiers en lecture seule ; les 23 migrations s'appliquent avec le CLI de
+  l'image ; `/health/live` répond 200 ; `/health/ready` voit PostgreSQL et Redis.
+- **Portes** : `docker compose config` valide (et refus explicite sans `SMTP_HOST`) ; lint et
+  typecheck verts ; 56 suites / 314 tests unitaires API ; intégration Testcontainers complète
+  36 suites / 170 tests.
+
+---
+
+## 16. Correction des écarts bloquants, lot 3 : sessions et journaux (branche `fix/ecarts`, 30 novembre 2026)
+
+- **B-7, déconnexion de fait après 15 min** : `apps/web/src/services/api-client.ts` rafraîchit la
+  session une seule fois sur 401 (un `POST /auth/refresh` partagé par les requêtes simultanées), puis
+  rejoue la requête ; aucune tentative sur les routes d'authentification, aucun bouclage. La
+  déconnexion après expiration révoque désormais réellement la session serveur.
+- **B-8, jetons dans les journaux** : `res.headers["set-cookie"]`, `accessToken` et `access_token`
+  sont masqués par le logger pino.
+- **Vérification réelle** (API compilée + front Vite + PostgreSQL/Redis/MailHog isolés, jeton d'accès
+  réduit à 20 s) : dans le navigateur, `GET /me/wallet` 401 → `POST /auth/refresh` 204 → 200, page
+  toujours connectée ; déconnexion après expiration : `logout` 401 → `refresh` 204 → `logout` 204,
+  puis `refresh` 401 (session révoquée). Journaux : `"set-cookie":"[REDACTED]"`, aucun jeton en clair.
+- **Portes** : lint, typecheck et build globaux verts ; 56 suites / 315 tests unitaires API ;
+  34 fichiers / 118 tests web.
+- **Constaté en passant, non corrigé** : l'image `minio/minio` du compose de développement n'est plus
+  téléchargeable (« pull access denied ») ; les huit écarts bloquants de l'audit sont corrigés
+  (suivi dans `docs/operations/audit-conformite-2026-11-30.md` § 6).
+
+## 17. Image MinIO indisponible : passage à Chainguard (30 novembre 2026)
+
+`docker compose -f infra/docker-compose.yml up -d minio` échouait (`pull access denied`) : MinIO ne publie
+plus d'image publique. Vérifié le 30/11 : `minio/minio` renvoie 404 sur Docker Hub, `quay.io/minio/minio`
+refuse le pull anonyme (même pour les tags 2024–2025) et `ghcr.io/minio/minio` est refusé.
+
+- **Image retenue** (dev et prod) : `cgr.dev/chainguard/minio`, build Chainguard de MinIO
+  `RELEASE.2026-11-23T00-10-37Z`, épinglé par digest `sha256:fdbc0d5b…729ae4` (seul `latest` est gratuit).
+  La raison et la procédure de mise à jour du digest sont en commentaire dans `infra/docker-compose.yml`.
+- **Non-root** : l'image tourne en 65532 et MinIO refuse un `/data` possédé par root (`file access denied`) ;
+  le serveur sert désormais `/data/minio` (sous-dossier du même volume).
+- **Healthcheck** : l'image n'a pas `curl` ; remplacé par `mc ready local`
+  (`MC_HOST_local=http://127.0.0.1:9000`, `MC_CONFIG_DIR=/tmp/.mc` pour le `read_only` de prod).
+- **Vérifications** (projet compose jetable `-p cqminiotest`, supprimé ensuite avec ses volumes) :
+  `up -d --wait minio` → `healthy`, `/minio/health/live` → 200 ; API lancée en local (`node dist/main.js`)
+  sur postgres/redis/minio du projet jetable → `/health/ready` 200, `minio: up` (après création des buckets) ;
+  conteneur seul avec les durcissements prod (`--read-only`, `--cap-drop ALL`, tmpfs `/tmp`, secrets
+  `*_FILE`) → `healthy` ; `docker compose -f infra/docker-compose.prod.yml config` valide
+  (`SMTP_HOST`/`DOCKER_GID` factices).
+- **Migration locale** : un ancien volume `codequest_miniodata` (écrit en root par l'ancienne image) fait
+  échouer le démarrage (`file access denied`, reproduit sur un volume simulé : racine `root` en 755) ; en dev, le recréer (`docker volume rm codequest_miniodata`, données
+  de dev perdues) avant le premier `up`. Non fait automatiquement.
+- **Écarts constatés hors périmètre (non corrigés)** : `StorageService.ensureBuckets()` n'est appelé nulle
+  part, donc sur un MinIO neuf `/health/ready` reste `minio: down` (`NotFound`) tant que les buckets ne sont
+  pas créés. La session de correction, partie de `main`, a aussi vu l'image API planter au démarrage
+  (`Prisma.validator is not a function`) : déjà corrigé sur `fix/ecarts` par l'écart B-5 (§ 15).
+
+## 18. Dossier `.claude/` retiré du dépôt (30 novembre 2026)
+
+- **Décision** : le dossier `.claude/` (skills, `settings.json`, worktrees, `launch.json`) ne doit plus
+  apparaître sur GitHub. Il est ignoré en entier par `.gitignore` et retiré de l'index
+  (`git rm -r --cached .claude`, 74 fichiers) ; les fichiers restent sur le poste, les skills du projet
+  continuent de fonctionner en local.
+- **Conséquence** : un nouveau clone n'a plus les skills ni les réglages Claude du projet. Les fichiers
+  restent visibles dans l'historique des commits déjà poussés (PR #29) ; l'entrée de `.gitleaksignore`
+  qui vise ce commit est conservée pour que le scan de l'historique reste vert.
+- `CLAUDE.md` le précise dans les règles non négociables.
+
+## 19. CI de la PR #30 : test de la page de débogage instable (1er décembre 2026)
+
+- **Échec** : `debug-challenge.test.tsx` lisait l'éditeur vide (`''`) au lieu du code bogué, sur la CI seulement.
+- **Cause** : `DebugChallengePage` recopiait `buggyCode` dans l'état par un `useEffect` ; le premier rendu
+  avec les données affichait donc un éditeur vide, que le test pouvait lire sur une machine lente.
+- **Correctif** : le code et le langage affichés sont dérivés des données du défi tant que le joueur n'a
+  rien édité ni choisi (plus d'effet de recopie). Test de non-régression déterministe : l'éditeur ne
+  reçoit jamais de valeur vide (rouge avant, vert après). Suite web : 34 fichiers / 119 tests verts.

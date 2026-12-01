@@ -37,6 +37,35 @@ describe('logger', () => {
     expect(entry.msg).toBe('connexion');
   });
 
+  it('masque les jetons posés par `set-cookie` dans les réponses journalisées (écart B-8)', () => {
+    const { stream, entries } = captureLogs();
+    const log = createLogger(stream, 'info');
+
+    // Forme produite par pino-http : `res.headers` contient les en-têtes de réponse.
+    log.info(
+      {
+        res: {
+          statusCode: 200,
+          headers: {
+            'content-type': 'application/json',
+            'set-cookie': ['access_token=eyJ.secret.jwt; HttpOnly', 'refresh_token=opaque; HttpOnly']
+          }
+        },
+        accessToken: 'eyJ.autre.jwt',
+        session: { refreshToken: 'opaque-2', accessToken: 'eyJ.encore' }
+      },
+      'request completed'
+    );
+
+    const [entry] = entries();
+    expect(entry.res.headers['set-cookie']).toBe('[REDACTED]');
+    expect(entry.res.headers['content-type']).toBe('application/json');
+    expect(entry.accessToken).toBe('[REDACTED]');
+    expect(entry.session.refreshToken).toBe('[REDACTED]');
+    expect(entry.session.accessToken).toBe('[REDACTED]');
+    expect(JSON.stringify(entry)).not.toMatch(/eyJ|opaque/);
+  });
+
   it('conserve les champs non sensibles', () => {
     const { stream, entries } = captureLogs();
     const log = createLogger(stream, 'info');

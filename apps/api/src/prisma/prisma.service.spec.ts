@@ -1,5 +1,24 @@
 import { Prisma } from '@prisma/client';
-import { PrismaService } from './prisma.service';
+import { PrismaService, databaseUrlFrom } from './prisma.service';
+
+describe('URL de base de données (écart B-4)', () => {
+  it('lit `DATABASE_URL_FILE` quand `DATABASE_URL` est absente (Docker secrets)', () => {
+    const files: Record<string, string> = { '/run/secrets/database_url': 'postgresql://prod/db\n' };
+    expect(
+      databaseUrlFrom({ DATABASE_URL_FILE: '/run/secrets/database_url' }, (path) => files[path])
+    ).toBe('postgresql://prod/db');
+  });
+
+  it('garde `DATABASE_URL` quand elle est fournie', () => {
+    expect(databaseUrlFrom({ DATABASE_URL: 'postgresql://local/db' }, () => 'ignoré')).toBe(
+      'postgresql://local/db'
+    );
+  });
+
+  it('laisse Prisma utiliser sa configuration quand rien n’est fourni', () => {
+    expect(databaseUrlFrom({}, () => undefined)).toBeUndefined();
+  });
+});
 
 function prismaError(code: string, meta?: Record<string, unknown>) {
   return new Prisma.PrismaClientKnownRequestError('erreur simulée', {

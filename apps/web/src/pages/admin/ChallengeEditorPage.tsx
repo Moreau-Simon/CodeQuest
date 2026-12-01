@@ -4,6 +4,7 @@ import { Button, Input } from '../../components/ui';
 import {
   createChallengeDraft,
   validateChallenge,
+  waitForValidation,
   type ChallengeDraftInput
 } from '../../services/admin';
 
@@ -81,16 +82,35 @@ export function ChallengeEditorPage(): JSX.Element {
     setValidationResult(null);
 
     try {
-      const res = await validateChallenge(createdChallengeId);
-      setValidationResult(
-        `✓ Défi validé et publié avec succès !\n` +
-          `• Bornes calibrées : t_opt = ${res.tOptMs} ms, t_max = ${res.tMaxMs} ms\n` +
-          `• Tests validés : ${res.testsTotal}`
-      );
+      // Écart B-3 : le runner exécute la référence ; on suit le run jusqu'au verdict.
+      const started = await validateChallenge(createdChallengeId);
+      setValidationResult(t('admin.validationPending', { tests: started.testsTotal }));
+      const run = await waitForValidation(createdChallengeId, started.validationRunId);
+      if (run.status === 'passed') {
+        setValidationResult(
+          t('admin.validationPassed', {
+            median: run.cpuTimeMedianMs ?? '—',
+            tOpt: run.tOptMs,
+            tMax: run.tMaxMs,
+            tests: run.testsTotal
+          })
+        );
+      } else {
+        setValidationResult(null);
+        setValidationError(
+          t('admin.validationFailed', {
+            status: run.status,
+            passed: run.testsPassed ?? 0,
+            tests: run.testsTotal,
+            reason: run.verdictReason ?? ''
+          })
+        );
+      }
     } catch (err: unknown) {
+      setValidationResult(null);
+      const message = (err as Error).message ?? '';
       setValidationError(
-        (err as Error).message ||
-          'La validation a échoué. La solution de référence ne passe pas tous les tests.'
+        message.startsWith('VALIDATION_TIMEOUT') ? t('admin.validationTimeout') : message
       );
     } finally {
       setLoading(false);

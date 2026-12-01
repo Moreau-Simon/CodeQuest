@@ -2823,7 +2823,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Valider un défi (solution de référence, tests, calibrage) */
+        /**
+         * Lancer la validation d'un défi par le runner (solution de référence, tests, calibrage)
+         * @description La solution de référence est exécutée par le runner (`mode = validate`), jamais par l'API. La réponse 202 renvoie un run de validation à suivre ; le défi est publié et t_opt / t_max calibrés sur la médiane CPU dès que le runner confirme 100 % des tests (défis chronométrés : fenêtre de résolution conservée).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -2835,14 +2838,25 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Validation réussie */
-                200: {
+                /** @description Validation confiée au runner */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChallengeValidationRun"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description Défi déjà publié (CHALLENGE_ALREADY_PUBLISHED) */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
-                /** @description Validation échouée */
+                /** @description Suite de tests vide (CHALLENGE_VALIDATION_FAILED) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -2851,6 +2865,46 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/challenges/{challengeId}/validations/{validationRunId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suivre un run de validation (statut, test fautif, bornes calibrées) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    challengeId: string;
+                    validationRunId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description État du run et du défi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChallengeValidationRun"];
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4168,6 +4222,27 @@ export interface components {
             source?: string | null;
             /** Format: date-time */
             recordedAt: string;
+        };
+        ChallengeValidationRun: {
+            /** Format: uuid */
+            validationRunId: string;
+            /** Format: uuid */
+            challengeId: string;
+            /** @enum {string} */
+            status: "pending" | "running" | "passed" | "failed" | "error" | "timeout" | "rejected";
+            /** @enum {string} */
+            language: "python" | "javascript";
+            testsPassed?: number | null;
+            testsTotal: number;
+            cpuTimeMedianMs?: number | null;
+            verdictReason?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            challengeStatus: string;
+            tOptMs: number;
+            tMaxMs: number;
         };
         Error: {
             /** @example CHALLENGE_LOCKED */

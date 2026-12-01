@@ -204,7 +204,7 @@ projet-codequest/
 
 ### Prérequis
 * Docker & Docker Compose (v2.20+)
-* Node.js 20 LTS & pnpm 9 (monorepo pnpm + Turborepo)
+* Node.js 20 LTS & pnpm 12.23 (fixé par `packageManager`, monorepo pnpm + Turborepo)
 * Python 3.12 & `uv` (pour le service assets)
 
 ### Instructions de lancement

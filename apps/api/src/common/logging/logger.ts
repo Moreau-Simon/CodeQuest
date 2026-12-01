@@ -35,7 +35,15 @@ export const REDACTED_PATHS = [
   'passwordHash',
   '*.passwordHash',
   'secret',
-  '*.secret'
+  '*.secret',
+  // Écart B-8 : pino-http journalise les en-têtes de réponse, dont les
+  // cookies de session posés à la connexion et au rafraîchissement.
+  'res.headers["set-cookie"]',
+  'headers["set-cookie"]',
+  'accessToken',
+  '*.accessToken',
+  'access_token',
+  '*.access_token'
 ];
 
 export function createLogger(

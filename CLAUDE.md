@@ -22,12 +22,14 @@ Autorité : `.specify/memory/constitution.md` ; spec et contrats : `specs/001-co
 - Migrations Prisma versionnées et réversibles, jamais de modification d'une migration déjà fusionnée
 - Ne jamais supprimer `avancement.md` ni `PLAN_DE_REALISATION.md` ; les mettre à jour après chaque lot livré (nouvelle section datée, sans réécrire l'historique)
 - Skills et plugins Claude : uniquement en portée projet (`.claude/skills`, `.claude/settings.json`), jamais dans `~/.claude` ; tout ajout tiers passe d'abord par `skill-inspector`
+- Le dossier `.claude/` reste local : ignoré par Git, jamais poussé sur GitHub
 
 # Pièges connus
 - Tests d'intégration : ne pas importer `src/config/env` (ni un module qui le charge) en haut de fichier ; l'importer après que les URL des conteneurs sont connues
 - Horloge figée dans les tests : un jour fixe (pas « maintenant »), figée après l'authentification et réinitialisée dans `beforeEach`
 - Pas de gVisor en local (Windows/macOS) : runner en `runc` via docker compose ou simulé ; les scénarios [Linux] se vérifient en CI
 - `monaco-editor` est épinglé en 0.55.1 (override pnpm) : ne pas le monter
+- pnpm 12 (`packageManager`, via `corepack`) n'exécute que les scripts d'installation listés dans `allowBuilds` (`pnpm-workspace.yaml`) : une nouvelle dépendance native s'y approuve avec `pnpm approve-builds <paquet>`
 
 # Workflow Git
 - Branches `feat/<sujet>`, `fix/<sujet>`, `docs/<sujet>` depuis `main` à jour (`git pull`)

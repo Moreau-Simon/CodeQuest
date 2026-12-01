@@ -64,7 +64,10 @@ export async function startTestInfrastructure(
 
 /** Applique `prisma migrate deploy` sur une base donnée. */
 export async function runMigrations(databaseUrl: string): Promise<void> {
-  await execFileAsync(path.join(API_ROOT, 'node_modules/.bin/prisma'), ['migrate', 'deploy'], {
+  // Entrée Node du CLI plutôt que `node_modules/.bin/prisma` : sous Windows, ce
+  // binaire est un `.cmd` qu'execFile ne sait pas lancer sans shell (§13).
+  const prismaCli = path.join(API_ROOT, 'node_modules/prisma/build/index.js');
+  await execFileAsync(process.execPath, [prismaCli, 'migrate', 'deploy'], {
     cwd: API_ROOT,
     env: { ...process.env, DATABASE_URL: databaseUrl },
     timeout: 120_000

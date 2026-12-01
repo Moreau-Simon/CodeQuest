@@ -43,7 +43,8 @@ référence est [`docs/Spécification fonctionnelle et technique – Plateforme 
 ## Démarrage rapide (Docker)
 
 Prérequis : Docker Desktop (Windows/macOS) ou Docker Engine + Compose v2 (Linux), Node.js 20 et
-pnpm 9 pour les migrations et le seed.
+pnpm 12 (version fixée par `packageManager`, activée par `corepack enable`) pour les migrations
+et le seed.
 
 ```bash
 # 1. Configuration locale (aucune vraie valeur n'est versionnée)
@@ -82,6 +83,22 @@ contenus, journal d'audit).
 > Le runner crée un conteneur par exécution via le socket Docker de l'hôte. En développement le
 > runtime est `runc` (`RUNNER_RUNTIME=runc`) ; en production `runsc` (gVisor) est obligatoire et le
 > runner refuse de démarrer sans lui. Voir [`docs/operations`](docs/operations) pour les runbooks.
+
+## Production et staging
+
+`infra/docker-compose.prod.yml` déploie les images publiées par la CI sur GHCR
+(`ghcr.io/<propriétaire>/codequest-<service>:<tag>`). Le job `deploy-staging` choisit le tag
+`sha-<commit>`, applique les migrations avec le CLI Prisma de l'image, puis démarre la version.
+
+- Secrets (un fichier par secret, jamais versionnés) dans `infra/secrets/` : `database_url`,
+  `session_secret`, `aes_key_base64`, `minio_access_key`, `minio_secret_key`, `assets_seed_key`,
+  `livekit_api_key`, `livekit_api_secret`, `smtp_user`, `smtp_password`, `vapid_public_key`,
+  `vapid_private_key`, `postgres_password`, `postgres_exporter_dsn`, `grafana_admin_password`
+  (extension `.txt`).
+- Variables dans `infra/.env` : `SMTP_HOST` (obligatoire), `DOCKER_GID` (obligatoire),
+  `SMTP_PORT`, `SMTP_FROM`, `CODEQUEST_IMAGE_TAG` et `CODEQUEST_IMAGE_OWNER` (facultatives).
+- Au démarrage, l'API refuse toute valeur de développement restante (secrets par défaut, HTTP,
+  SMTP local, clés LiveKit ou MinIO par défaut).
 
 ## Développement local
 

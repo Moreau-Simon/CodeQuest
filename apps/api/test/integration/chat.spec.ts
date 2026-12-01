@@ -273,6 +273,70 @@ describe('Chat textuel et modération (T226)', () => {
     );
   });
 
+  it('empêche un joueur muté d’écrire dans le canal, et un joueur banni d’écrire partout (écart B-2)', async () => {
+    // La fenêtre anti-spam (5 messages / 10 s, par compte et par adresse) est
+    // partagée par toute la suite : on la vide pour isoler ce scénario.
+    const { REDIS_CLIENT } = await import('../../src/redis/redis.constants');
+    const redis = api.app.get<{
+      options: { keyPrefix?: string };
+      keys(pattern: string): Promise<string[]>;
+      del(...keys: string[]): Promise<number>;
+    }>(REDIS_CLIENT);
+    const resetChatRateLimit = async (): Promise<void> => {
+      // ioredis n'applique pas `keyPrefix` au motif de KEYS, mais l'ajoute à DEL.
+      const prefix = redis.options.keyPrefix ?? '';
+      const keys = (await redis.keys(`${prefix}rl:*chat.send`)).map((key) =>
+        key.slice(prefix.length)
+      );
+      if (keys.length > 0) await redis.del(...keys);
+    };
+    await resetChatRateLimit();
+
+    const author = await connect(players[1]!);
+    const send = (channelId: string, body: string): Promise<unknown> =>
+      author.emitWithAck('chat.send', { channelId, body, clientMessageId: uuidv7() });
+
+    const first = (await send(fixture.globalId, 'Premier message abusif')) as {
+      messageId: string;
+    };
+    await api.app.get(ModerationService).sanction({
+      actorId: players[0]!.id,
+      messageId: first.messageId,
+      kind: 'mute',
+      reason: 'spam',
+      durationMinutes: 10
+    });
+
+    expect(await send(fixture.globalId, 'Je contourne le mute')).toEqual({
+      ok: false,
+      code: 'CHAT_SANCTIONED'
+    });
+    // Le mute est limité au canal où il a été prononcé.
+    const teamMessage = (await send(fixture.teamId, 'Message d’équipe')) as {
+      ok?: boolean;
+      messageId?: string;
+    };
+    expect(typeof teamMessage.messageId).toBe('string');
+
+    await api.app.get(ModerationService).sanction({
+      actorId: players[0]!.id,
+      messageId: teamMessage.messageId!,
+      kind: 'ban',
+      reason: 'récidive',
+      durationMinutes: 60
+    });
+    expect(await send(fixture.teamId, 'Toujours là')).toEqual({ ok: false, code: 'CHAT_SANCTIONED' });
+
+    // Une sanction levée ou expirée ne bloque plus.
+    await prisma.chatSanction.updateMany({
+      where: { userId: players[1]!.id },
+      data: { revokedAt: new Date() }
+    });
+    const after = (await send(fixture.globalId, 'De retour')) as { messageId?: string };
+    expect(after).toEqual({ ok: true, messageId: expect.any(String) });
+    await resetChatRateLimit();
+  });
+
   it('anonymise les messages lors de la suppression du compte', async () => {
     const author = await connect(players[1]!);
     await author.emitWithAck('room.join', { room: `channel:${fixture.globalId}` });

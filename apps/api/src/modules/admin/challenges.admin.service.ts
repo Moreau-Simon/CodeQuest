@@ -4,6 +4,7 @@ import { AesGcmService } from '../../common/crypto/aes-gcm.service';
 import { uuidv7 } from '../../common/uuid';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { timingDefaultsFor } from '../challenges/challenge-timing';
 
 export interface TestCaseInput {
   input: string | number[] | Record<string, unknown>;
@@ -83,8 +84,9 @@ export class ChallengesAdminService {
         languages: input.languages,
         basePoints: input.basePoints,
         perfMax: input.perfMax ?? 0,
-        tOptMs: 100, // Valeurs provisoires avant calibrage automatique
-        tMaxMs: 1_000,
+        // Valeurs provisoires avant calibrage : bornes CPU pour un défi exécuté,
+        // fenêtre de résolution pour un défi chronométré (écart B-1).
+        ...timingDefaultsFor(input.type, input.difficulty),
         status: 'draft',
         currentVersion: 1,
         createdBy: actorId,

@@ -11,7 +11,7 @@ schéma et de conception sont dans [data-model.md](./data-model.md) et [plan.md]
 | Outil | Version minimale | Usage |
 |---|---|---|
 | Docker Engine + Compose v2 | 24 / 2.20 | orchestration locale |
-| Node.js + pnpm | 20 LTS / 9 | apps et services TypeScript |
+| Node.js + pnpm | 20 LTS / 12.23 (`packageManager`) | apps et services TypeScript |
 | Python + uv | 3.12 / 0.4 | service d'assets |
 | `runsc` (gVisor) | 2024+ | exécution sandboxée (Linux uniquement) |
 | Playwright | dernière | E2E |

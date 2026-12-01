@@ -1,4 +1,5 @@
 import { api } from './api-client';
+import type { components } from './api-types';
 
 export interface AdminStats {
   activeUsers: number;
@@ -86,14 +87,41 @@ export function createChallengeDraft(data: ChallengeDraftInput): Promise<{ id: s
   return api.post('/admin/challenges', data);
 }
 
-export function validateChallenge(challengeId: string): Promise<{
-  challengeId: string;
-  status: string;
-  tOptMs: number;
-  tMaxMs: number;
-  testsTotal: number;
-}> {
+/** Run de validation exécuté par le runner (écart B-3, contrat `ChallengeValidationRun`). */
+export type ChallengeValidationRun = components['schemas']['ChallengeValidationRun'];
+
+const FINISHED_VALIDATION_STATUSES = new Set(['passed', 'failed', 'error', 'timeout', 'rejected']);
+
+/** Confie la solution de référence au runner ; le verdict est suivi via `waitForValidation`. */
+export function validateChallenge(challengeId: string): Promise<ChallengeValidationRun> {
   return api.post(`/admin/challenges/${challengeId}/validate`);
+}
+
+export function fetchValidationRun(
+  challengeId: string,
+  validationRunId: string,
+  signal?: AbortSignal
+): Promise<ChallengeValidationRun> {
+  return api.get(`/admin/challenges/${challengeId}/validations/${validationRunId}`, { signal });
+}
+
+/** Interroge le run jusqu'au verdict du runner, sans jamais en déduire un localement. */
+export async function waitForValidation(
+  challengeId: string,
+  validationRunId: string,
+  options: { intervalMs?: number; timeoutMs?: number; signal?: AbortSignal } = {}
+): Promise<ChallengeValidationRun> {
+  const intervalMs = options.intervalMs ?? 1_000;
+  const deadline = Date.now() + (options.timeoutMs ?? 120_000);
+  for (;;) {
+    const run = await fetchValidationRun(challengeId, validationRunId, options.signal);
+    if (FINISHED_VALIDATION_STATUSES.has(run.status)) return run;
+    if (Date.now() >= deadline) {
+      // Code seul : la page traduit via `admin.validationTimeout` (FR-107).
+      throw new Error('VALIDATION_TIMEOUT');
+    }
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
 }
 
 export function fetchAuditLogs(
