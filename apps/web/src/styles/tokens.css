@@ -1,10 +1,12 @@
 /* Jetons de design — T016. Contrastes vérifiés pour WCAG 2.1 AA (SC-015). */
 :root {
-  --cq-surface: 15 23 42; /* #0f172a */
-  --cq-elevated: 30 41 59; /* #1e293b */
+  --cq-surface: 10 15 28; /* fond profond */
+  --cq-surface-2: 15 23 42;
+  --cq-elevated: 24 35 58;
   --cq-ink: 248 250 252; /* #f8fafc */
   --cq-muted: 148 163 184; /* #94a3b8 */
   --cq-primary: 56 189 248; /* #38bdf8 */
+  --cq-primary-2: 125 211 252;
   --cq-accent: 168 85 247; /* #a855f7 */
   --cq-danger: 248 113 113; /* #f87171 */
   --cq-success: 52 211 153; /* #34d399 */
@@ -24,6 +26,7 @@
   --cq-radius-lg: 0.875rem;
 
   --cq-focus-ring: 2px solid rgb(var(--cq-primary));
+  --cq-glow: 0 0 0 1px rgb(var(--cq-primary) / 0.15), 0 12px 40px rgb(2 6 23 / 0.45);
 }
 
 @media (prefers-reduced-motion: reduce) {

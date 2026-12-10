@@ -51,7 +51,7 @@ describe('AppLayout', () => {
 
   it('marque la page courante avec aria-current', () => {
     renderLayout();
-    expect(screen.getByRole('link', { name: 'Défis' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /Défis/ })).toHaveAttribute('aria-current', 'page');
   });
 
   it('affiche le pseudo et la déconnexion quand la session est active', () => {

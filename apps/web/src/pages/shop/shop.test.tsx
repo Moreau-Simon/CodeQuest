@@ -110,8 +110,8 @@ describe('boutique et portefeuille (T195)', () => {
     renderPage(<ShopPage />);
 
     expect(await screen.findByRole('heading', { name: 'Boutique' })).toBeInTheDocument();
-    expect(await screen.findByText(/120 Bits/)).toBeInTheDocument();
-    expect(await screen.findByText('Potion')).toBeInTheDocument();
+    expect(await screen.findByLabelText('120 Bits')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Potion' })).toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Acheter' })[0]!);
     expect(screen.getByRole('dialog')).toHaveTextContent('Confirmer l’achat');
@@ -127,7 +127,7 @@ describe('boutique et portefeuille (T195)', () => {
     const purchaseCall = fetchMock.mock.calls.find((call) => String(call[0]).includes('/purchase'));
     expect(new Headers(purchaseCall?.[1]?.headers).get('Idempotency-Key')).toBeTruthy();
     expect(await screen.findByRole('status')).toHaveTextContent('Achat confirmé');
-    expect(await screen.findByText(/70 Bits/)).toBeInTheDocument();
+    expect(await screen.findByLabelText('70 Bits')).toBeInTheDocument();
   });
 
   it('affiche une erreur explicite quand le catalogue ne charge pas', async () => {

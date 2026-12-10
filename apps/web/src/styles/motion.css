@@ -4,17 +4,27 @@
 @keyframes cq-fade-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
+@keyframes cq-float {
+  0%,100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes cq-pulse-glow {
+  0%,100% { box-shadow: 0 0 0 0 rgb(var(--cq-primary) / 0); }
+  50% { box-shadow: 0 0 0 6px rgb(var(--cq-primary) / 0.08); }
+}
 
 [data-cq-animated] {
   animation: cq-fade-in 600ms ease-out both;
 }
+.cq-float { animation: cq-float 5s ease-in-out infinite; }
+.cq-glow-pulse { animation: cq-pulse-glow 2.8s ease-in-out infinite; }
 
 /* Préférence « réduire les animations » enregistrée dans le profil :
    l'information reste intégralement disponible en texte (FR-081/FR-082). */

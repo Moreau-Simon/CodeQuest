@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Boss">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="35%" r="60%">
+      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.9"/>
+      <stop offset="45%" stop-color="#38bdf8" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="s" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="48" fill="url(#s)"/>
+  <circle cx="256" cy="210" r="170" fill="url(#g)"/>
+  <path d="M256 118 292 170 352 162 322 214 356 266 292 280 266 344 236 292 164 292 206 244 176 188 236 196Z" fill="#0b1222" stroke="#7dd3fc" stroke-width="6"/>
+  <path d="M214 244 244 270 300 206" fill="none" stroke="#38bdf8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M170 360h172" stroke="#334155" stroke-width="10" stroke-linecap="round"/>
+  <text x="256" y="408" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="28" font-weight="700" fill="#94a3b8">ORACLE BOSS</text>
+  <text x="256" y="440" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="14" fill="#64748b">PLACEHOLDER VISUAL</text>
+</svg>

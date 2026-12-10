@@ -14,7 +14,27 @@
   body {
     @apply bg-surface text-ink font-sans antialiased;
     min-height: 100vh;
+    background-image:
+      radial-gradient(900px 500px at 10% -10%, rgb(var(--cq-primary) / 0.18), transparent 60%),
+      radial-gradient(700px 420px at 90% 0%, rgb(var(--cq-accent) / 0.16), transparent 55%),
+      linear-gradient(180deg, rgb(8 12 24) 0%, rgb(var(--cq-surface)) 35%, rgb(8 12 24) 100%);
+    background-attachment: fixed;
   }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgb(148 163 184 / 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(148 163 184 / 0.04) 1px, transparent 1px);
+    background-size: 36px 36px;
+    mask-image: radial-gradient(circle at 50% 20%, black 20%, transparent 85%);
+    opacity: 0.6;
+  }
+
+  #root { position: relative; isolation: isolate; }
 
   :focus-visible {
     outline: var(--cq-focus-ring);
@@ -23,5 +43,45 @@
 
   a {
     @apply text-primary underline-offset-4 hover:underline;
+  }
+}
+
+@layer components {
+  .cq-card {
+    @apply rounded-2xl border border-elevated bg-surface/80 backdrop-blur;
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.03), 0 16px 40px rgb(2 6 23 / 0.25);
+  }
+  .cq-card-hover {
+    @apply transition duration-200;
+  }
+  .cq-card-hover:hover {
+    transform: translateY(-2px);
+    border-color: rgb(var(--cq-primary) / 0.35);
+    box-shadow: 0 0 0 1px rgb(var(--cq-primary) / 0.12), 0 20px 50px rgb(2 6 23 / 0.35);
+  }
+  .cq-hero {
+    @apply relative overflow-hidden rounded-3xl border border-elevated bg-surface/70 px-6 py-10 md:px-10 md:py-14;
+    box-shadow: var(--cq-glow);
+  }
+  .cq-hero::after {
+    content: '';
+    position: absolute;
+    right: -120px;
+    top: -120px;
+    width: 320px;
+    height: 320px;
+    border-radius: 9999px;
+    background: radial-gradient(circle at 30% 30%, rgb(var(--cq-primary) / 0.45), rgb(var(--cq-accent) / 0.15) 45%, transparent 70%);
+    filter: blur(2px);
+    pointer-events: none;
+  }
+  .cq-kicker {
+    @apply inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold tracking-wide text-primary;
+  }
+  .cq-section-title {
+    @apply text-2xl font-bold tracking-tight text-ink md:text-3xl;
+  }
+  .cq-muted-panel {
+    @apply rounded-2xl border border-elevated bg-elevated/40;
   }
 }
